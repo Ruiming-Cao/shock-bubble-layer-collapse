@@ -1,0 +1,87 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{linkblue}{rgb}{0.0,0.26,0.53}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue
+}
+
+\title{\textbf{Supplementary Material}\\[0.4em]
+\large Shielding-to-focusing transition in shock-induced collapse of\\near-wall cavitation bubble layers}
+
+\author{}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Overview}
+
+This Supplementary Material accompanies the manuscript \emph{``Shielding-to-focusing transition in shock-induced collapse of near-wall cavitation bubble layers''} and provides complete tabulated simulation data, a machine-readable data dictionary, and a quality-assurance audit across all verification benchmarks, parametric campaigns, gas-stiffness sensitivity tests, and high-resolution GPU flagship simulations.
+
+All tables in Section~\ref{sec:tables} are generated automatically from the JSON archives by \texttt{build\_\allowbreak supplementary\_\allowbreak tables.py} (in \texttt{src/}) without manual transcription. Dimensionless quantities follow the main manuscript: lengths are scaled by the wall-adjacent bubble radius $R_2 = 1.0\,$mm, velocities by $u_c = \sqrt{p_s/\rho_{1,0}}$ ($187.88\,\mathrm{m\,s^{-1}}$ at $p_s/p_0 = 353$), time by $t_c^* = R_2/u_c$ ($5.322\,\mu\mathrm{s}$ at $p_s/p_0 = 353$), and pressures by the post-shock liquid pressure $p_s$ ($35.3\,$MPa at $\Pi_s = p_s/p_0 = 353$). Physical wall pressures in MPa use $p_s = \Pi_s \times 1.0\times 10^5\,$Pa.
+
+\section{Data Dictionary}
+
+Table~\ref{tab:data_dict} documents the file formats and key fields stored under \texttt{data/} in the companion repository (total footprint $\approx 316\,$MB).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Repository data dictionary for per-run outputs, aggregated JSON archives, and binary flagship fields.}
+\label{tab:data_dict}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{11.5cm}@{}}
+\toprule
+File / Field & Description and units \\
+\midrule
+\texttt{summary.json} & Per-run metadata and scalars: grid (\texttt{nr}, \texttt{nx}, \texttt{ny}, \texttt{steps}, \texttt{wall\_time\_s}, \texttt{backend}), EOS/shock state (\texttt{ps\_ratio}, \texttt{ps\_Pa}, \texttt{p\_ref\_Pa}, \texttt{rho\_s}, \texttt{u\_s}, \texttt{u\_sh}, \texttt{c0}, \texttt{c\_s}, \texttt{u\_char}, \texttt{t\_char}), geometry (\texttt{mode}, \texttt{curtain\_type}, \texttt{gamma\_w}, \texttt{eta}, \texttt{beta}, \texttt{lambda\_y}), wall metrics (\texttt{pw\_max\_center\_Pa}, \texttt{pw\_max\_global\_Pa}, \texttt{pw\_max\_center\_ps}, \texttt{pw\_max\_global\_ps}, \texttt{pw\_max\_r\_nd}, \texttt{pw\_max\_t\_nd}), erosion integrals (\texttt{Iw\_center}, \texttt{Iw\_max}, \texttt{Iw\_int}, \texttt{Ew\_center}, \texttt{Ew\_max}, \texttt{Ew\_int}, \texttt{Ew\_exc\_center}, \texttt{Ew\_exc\_max}, \texttt{Ew\_exc\_int}, \texttt{r\_dam\_nd}), collapse diagnostics (\texttt{V1\_min\_ratio}, \texttt{V2\_min\_ratio}, \texttt{t\_c1\_nd}, \texttt{t\_c2\_nd}, \texttt{ujet2\_max\_uc}, \texttt{umax\_axis\_uc}), and benchmark errors (\texttt{contact\_p\_err}, \texttt{shock\_p\_err}). \\
+\addlinespace[3pt]
+\texttt{time\_series.csv} & Time-resolved diagnostics with columns \texttt{t\_nd}, \texttt{V\_tot}, \texttt{V1}, \texttt{V2}, \texttt{pw\_ctr\_ps}, \texttt{pw\_max\_ps}, \texttt{pw\_max\_r}, \texttt{Fw}, \texttt{xp2}, \texttt{xd2}, \texttt{ujet2\_uc}, \texttt{umax\_axis\_uc}. Used to compute $V_{\max} = \max(\texttt{V\_tot})$ and audit late-peak completion. \\
+\addlinespace[3pt]
+\texttt{wall\_profile.csv} & Radial/spanwise wall profiles at $x=0$: \texttt{r\_nd}, \texttt{pw\_peak\_ps}, \texttt{Iw}, \texttt{Ew}, \texttt{Ew\_exc}. \\
+\addlinespace[3pt]
+\texttt{snap\_XXX.bin} & Binary 2D field snapshots (flagships only). Header: \texttt{int32 nx, ny}; \texttt{float64 t\_nd}. Body (\texttt{float32}): coordinate vectors $x[\texttt{nx}]$, $y[\texttt{ny}]$, and 6 primitive/derived fields of shape $(6, \texttt{ny}, \texttt{nx})$. \\
+\addlinespace[3pt]
+\texttt{axis\_wall\_hist.bin} & Binary $x$--$t$ axis and wall history (flagships only). Header: \texttt{int32 nt, ny\_w, nx\_a}. Body (\texttt{float32}): \texttt{t[nt]}, \texttt{rw[ny\_w]}, \texttt{xa[nx\_a]}, \texttt{wall[nt,ny\_w]}, \texttt{ax\_p[nt,nx\_a]}, \texttt{ax\_a[nt,nx\_a]}. \\
+\addlinespace[3pt]
+\texttt{campaign\_*\_results.json} & Dictionary mapping run ID strings to their \texttt{summary.json} records for Campaigns A, B, and C. \\
+\addlinespace[3pt]
+\texttt{gamma2\_sensitivity.json} & Paired $\gamma_2 \in \{1.15, 1.25, 1.40, 1.67\}$ comparison table (\texttt{rows}) with single-bubble and tandem ($\eta=1.80, \beta=3.70$) pressures, energies, and amplification factors. \\
+\addlinespace[3pt]
+\texttt{theory\_analysis.json} & Synchronisation number $\Theta$, fitted full ($k=10$) and parsimonious ($k=7$) parameters, $\mathrm{AICc}$, stratified six-fold cross-validation scores, out-of-sample accuracy, regime counts, and curtain scaling ratios. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Quality-Assurance and Exclusion Summary}
+
+Every simulation was audited prior to statistical fitting and figure generation using \texttt{src/verify\_results.py} together with checks on finiteness, volume-fraction boundedness ($V_{\max} \le 1.2$), and collapse completion before $t_{\mathrm{end}}^*$. In the CUDA FP64 solver (\texttt{src/solver\_gpu.cu}), a zero-physics-change fail-fast guard aborts cleanly whenever a localised trace-density cell drives $\Delta t / t_c^* < 10^{-10}$ or a non-finite characteristic wave speed.
+
+\begin{itemize}
+  \item \textbf{Verification suite (B1--B4):} All benchmarks passed cleanly on the RTX 3050 FP64 solver (and match the CPU C++17 reference to $0.6\%$ in peak wall pressure and $0.02\%$ in collapse time). Abgrall contact error is $2.25\times 10^{-11}$; 1D shock-reflection error is $3.17\times 10^{-5}$; free-field Rayleigh collapse agrees with Keller--Miksis within $0.21\%$ through $t^*=0.6$ and $1.78\%$ at $t^*=0.8$ (finite $16R_0$ outer boundary shifts $p_{\infty,\mathrm{eff}} = 0.938\,p_\infty$).
+  \item \textbf{Campaign A ($9/9$ clean, $N_R = 48$):} Complete single-bubble stand-off ($\gamma_w \in [1.10, 5.00]$) and shock-strength ($\Pi_s \in \{150, 353, 710\}$) baseline set.
+  \item \textbf{Campaign B ($64/73$ clean, $N_R = 32$):} Comprises $5$ matching single-bubble references, $44/50$ core tandem runs at $\gamma_w = 1.50, \Pi_s = 353$ (including all $4/4$ at $\eta = 1.65$ and all $4/4$ at $\eta = 1.72$), and $15/18$ out-of-sample sensitivity runs spanning Regimes I--III. Nine extreme point-collapse edge cases (\texttt{0.40/2.30}, \texttt{0.60/3.00}, \texttt{0.60/3.75}, \texttt{0.75/4.90}, \texttt{0.75/5.95}, \texttt{1.00/6.20} at $\gamma_w=1.5,\Pi_s=353$; \texttt{1.50/2.90} at $\Pi_s=150$; and \texttt{1.80/3.70} at $\gamma_w=1.15$ and $\Pi_s=150$) were excluded cleanly without altering the physical model.
+  \item \textbf{All-regime gas-stiffness sensitivity ($10/10$ clean plus $4$ baseline refs, $N_R = 32$):} Single-bubble ($\gamma_2 \in \{1.15, 1.25, 1.67\}$) and paired tandem runs for Regime~I ($\gamma_2 \in \{1.15, 1.67\}$), Regime~II ($\gamma_2 \in \{1.15, 1.67\}$) and Regime~III ($\gamma_2 \in \{1.15, 1.25, 1.67\}$) alongside the $\gamma_2 = 1.40$ Campaign B references.
+  \item \textbf{Campaign C ($22/28$ clean, $N_R = 24$, all $V_{\max} \le 1.0075$):} Comprises $6$ single-row baselines ($\lambda_y \in [2.6, 8.0]$), $11/12$ two-row $\eta = 1.0$ aligned/staggered runs, $1/4$ $\eta = 0.6$ runs (three aborted at $t^* \approx 2.50$--$3.27$ where $R_1 = 0.6R_2$ spans only $14.4$ cells per radius), and $4/4$ $\eta = 1.4$ runs. One tight-gap staggered case ($\lambda_y = 2.6, \eta = 1.0$) and two three-row runs ($\lambda_y = 5.0$) were terminated cleanly by the fail-fast $\Delta t^*$ guard and omitted.
+  \item \textbf{Curtain extensions ($\beta=2.0$ test: $8/8$ clean; grid convergence at $\lambda_y=6.5$: $3/4$ new GPU runs clean plus existing $N_R=24,48$):} All passing runs satisfy $V_{\max} \le 1.0028$; \texttt{single\_nr48} exceeded the $360\,$s batch timeout and is omitted.
+  \item \textbf{Flagships ($6/6$ clean, all $V_{\max} \le 1.0010$):} Four axisymmetric runs at $N_R = 64$ and two resonant periodic-curtain runs ($\lambda_y = 6.5$) at $N_R = 48$.
+\end{itemize}
+
+\section{Complete Tabulated Simulation Results}
+\label{sec:tables}
+
+\input{supp_tables.tex}
+
+\end{document}

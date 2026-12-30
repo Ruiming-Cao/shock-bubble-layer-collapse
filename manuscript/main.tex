@@ -1,0 +1,494 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{natbib}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{xcolor}
+\definecolor{linkblue}{rgb}{0.0,0.26,0.53}
+\usepackage{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue
+}
+
+\newenvironment{bmhead}[1][]{\par\medskip\noindent\textbf{#1.}\ }{\par}
+
+\newcommand{\mathcalA}{\mathcal{A}}
+\newcommand{\mathcalE}{\mathcal{E}}
+\newcommand{\mathcalI}{\mathcal{I}}
+\newcommand{\dd}{\mathrm{d}}
+
+\title{\textbf{Shielding-to-focusing transition in shock-induced collapse of near-wall cavitation bubble layers}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Shock-induced collapse of near-wall cavitation bubbles drives erosion in hydraulic machinery, marine propulsion and shock-wave lithotripsy. In multi-bubble layers, upstream cavities can either shield downstream bubbles via acoustic shadowing or amplify wall loading through blast-wave focusing. We combine double-precision five-equation compressible multiphase Euler simulations (WENO5-Z/HLLC/SSP-RK3, CUDA GPU, verified against four benchmarks) with an analytical wave--collapse synchronisation framework across axisymmetric tandem pairs and two-dimensional periodic curtains. Three dynamical regimes emerge in the $(\eta,\beta)$ plane at $\gamma_w = 1.5$ and $p_s/p_0 = 353$ ($44$ core tandem runs): (I) \emph{primary cascade focusing} ($\eta \lesssim 1.1$, synchronisation number $\Theta \lesssim 1.15$), reaching $\mathcalA = 2.105$ ($839.9\,$MPa at $N_R=32$; $1236.7\,$MPa, $\mathcalA = 2.074$ at $N_R=64$) and doubling excess erosion energy; (II) an \emph{optimal shielding window} ($1.2 \lesssim \eta \lesssim 1.6$), attenuating peak wall pressure to $\mathcalA = 0.537$ ($\mathcalA = 0.289$, $-71.1\%$, at $\gamma_w = 1.15$); and (III) \emph{giant-bubble backfire} ($\eta \gtrsim 1.65$), where primary collapse is shielded ($\mathcalA_1 = 0.398$--$0.809$) yet delayed rebound-synchronised collapse surges to $\mathcalA = 1.643$ at $\eta=1.72$ and $\mathcalA = 3.786$ ($1510.7\,$MPa) at $\eta=1.80$ ($N_R=32$). Backfire persists across non-condensable gas exponents $\gamma_2 \in [1.25,1.67]$, whereas for softened vapour-like gas ($\gamma_2=1.15$) the normalised ratio drops to $0.452$ owing to a more violent single-bubble baseline. A three-regime model yields $R^2 = 0.9573$ ($\mathcalA_1$) and $0.8908$ ($\mathcalA$), $96.7\%$ decisive accuracy ($29/30$, $|\mathcalA-1|>0.07$), and $93.3\%$ out-of-sample primary accuracy ($86.7\%$ three-regime across $15$ runs). In periodic curtains of identical void fraction, staggered lattices exceed aligned ones by $+31.2\%$--$+39.8\%$ at $N_R=24$, $+61.0\%$ at $N_R=36$ and $+76.3\%$ ($225.4$ vs.\ $127.9\,$MPa) at $N_R=48$ near the Huygens-confluence pitch $\lambda_y^* = 6.26$ ($\beta=2.6$), with grid-invariant excess-energy contrast ($6.17$--$6.80\times$).
+\end{abstract}
+
+\par\medskip\noindent\textbf{Keywords:} cavitation, shock waves, bubble dynamics, compressible multiphase flow, erosion
+
+\section{Introduction}
+\label{sec:intro}
+
+The violent, shock-induced collapse of gas and vapour cavities near rigid boundaries is the primary micromechanical driver of cavitation erosion in ship propellers, centrifugal pumps, hydroturbines, diesel injectors and biomedical shock-wave therapies \citep{rayleigh1917,plesset1977,blake1987,johnsen2009,reuter2022}. Classical theoretical, numerical and experimental analyses established that an isolated bubble subjected to a planar shock or high ambient overpressure undergoes asymmetric involution, forming a high-speed re-entrant micro-jet directed towards the rigid surface and emitting intense water-hammer and collapse-rebound shock waves responsible for surface pit formation \citep{plesset1971,tomita1986,bourne1992,philipp1998,sankin2005,johnsen2006,johnsen2009,tiwari2015,beig2018}. Recent investigations have refined the role of stand-off distance $\gamma_w$, viscosity, gas compressibility and non-condensable content in controlling peak wall pressures, impulse and erosion maps \citep{peters2020,trummler2020,zeng2021,reuter2022,saini2022,zeng2024,abbondanza2024,sun2025,bhardwaj2026}.
+
+In practical engineering flows, however, cavitation rarely occurs as an isolated bubble. Sheet cavities shed dense clouds, vortex clusters and multi-layered bubble curtains in which hydrodynamic and acoustic coupling fundamentally alters collapse severity \citep{dear1988,ganesh2016,pelz2017,budich2018,maeda2019,rasthofer2019,bempedelis2020,cui2020,ghahramani2021,maeda2024}. Two competing physical mechanisms govern shock-driven multi-bubble layers:
+\begin{enumerate}
+  \item \emph{Acoustic shielding (attenuation)}, in which upstream cavities scatter and reflect incident compression waves as rarefaction fans owing to the large acoustic impedance mismatch between liquid and gas, reducing the effective overpressure experienced by downstream bubbles and the solid wall \citep{bremond2006,maeda2019,luo2021,bhatt2023,hatzissawidis2025,yan2026}; and
+  \item \emph{Cascade focusing (amplification)}, in which shock waves emitted during the earlier collapse of upstream bubbles overtake and intensify the final inertial involution of wall-adjacent bubbles, generating wall pressures far exceeding the single-bubble limit \citep{wang1999,tiwari2015,bempedelis2020,madabhushi2023,bokman2023,zhang2024,bhola2025,zhao2025,bokman2025,pei2025}.
+\end{enumerate}
+Closely related coupling phenomena have recently been highlighted in hydrofoil and Venturi sheet cavitation \citep{li2026groove,li2026venturi}, pressure-pulse modulation in shock-induced cloud collapse \citep{russell2026}, and multi-bubble micro-jet focusing near patterned or compliant boundaries \citep{subramanian2026}. Despite these advances, two central questions remain unresolved: (i) what dimensionless criterion separates shielding from focusing in a two-bubble tandem pair as a function of size ratio $\eta = R_1/R_2$ and inter-bubble separation $\beta = d/R_2$, particularly when the upstream bubble is \emph{larger} than the wall-adjacent bubble and carries much greater collapse energy ($\propto \eta^3$); and (ii) in laterally periodic multi-bubble curtains of \emph{identical void fraction}, how does spatial topology (aligned versus staggered lattices) control the transition from protective shadowing to constructive oblique-wave focusing?
+
+The present study addresses both questions through a coordinated campaign of double-precision compressible multiphase Euler simulations and analytical wave--collapse modelling. Our specific contributions are threefold:
+\begin{enumerate}
+  \item We identify and quantify a \emph{three-regime dynamical map} ($44$ core tandem runs) for axisymmetric shock-induced tandem collapse near a rigid wall: primary cascade focusing (Regime~I), an optimal acoustic shielding window (Regime~II), and a previously unquantified \emph{giant-bubble shielding backfire} regime (Regime~III) in which an oversized shielding bubble suppresses the primary wall peak yet triggers a catastrophic secondary collapse up to $3.786\times$ stronger than the single-bubble baseline, resolved sharply across $\eta = 1.50, 1.65, 1.72$ and $1.80$ and tested across all three regimes for $\gamma_2 \in [1.15, 1.67]$.
+  \item We formulate a \emph{wave--collapse synchronisation theory} centred on a dimensionless synchronisation number $\Theta$, combining acoustic shadowing, a Gaussian blast-timing gate and an $\eta^3$-weighted secondary backfire envelope. The resulting reduced-order model reproduces primary amplification with $R^2 = 0.9573$, achieves $96.7\%$ decisive three-regime classification accuracy ($29/30$ for $|\mathcalA-1|>0.07$), and retains $93.3\%$ out-of-sample primary accuracy ($86.7\%$ three-regime accuracy across $15$ runs spanning varied stand-off distances and shock strengths).
+  \item We extend the analysis to two-dimensional periodic bubble curtains of identical void fraction, formulating a Huygens-wavelet confluence scaling ($\lambda_y^* = \eta + 2\beta\tan\theta_d$, giving $6.26$ at $\beta=2.6$ and $5.04$ at $\beta=2.0$), demonstrating grid-invariant excess-energy contrast ($6.17$--$6.80\times$ across $N_R = 24, 36, 48$) alongside peak-pressure contrast sharpening from $+31.2\%$ at $N_R=24$ to $+61.0\%$ at $N_R=36$ and $+76.3\%$ at $N_R=48$, and testing a second independent separation ($\beta = 2.0$).
+\end{enumerate}
+
+The paper is organised as follows. Section~\ref{sec:formulation} introduces the physical problem, governing equations and dimensionless parameters. Section~\ref{sec:numerics} details the finite-volume WENO5-Z/HLLC/SSP-RK3 discretisation, CUDA GPU implementation, four verification benchmarks and grid-convergence analyses. Section~\ref{sec:axisym} presents the single-bubble baseline and axisymmetric tandem dynamics across all three regimes. Section~\ref{sec:theory} develops the wave--collapse synchronisation theory, reduced-order model comparison and physical robustness tests. Section~\ref{sec:curtains} examines two-dimensional periodic aligned and staggered bubble curtains, tests the Huygens-confluence scaling at two separations and discusses dimensionality effects. Section~\ref{sec:erosion} discusses cavitation-erosion metrics, practical design implications and concluding remarks. Appendices~\ref{app:rh}--\ref{app:rayleigh_dim} summarise the stiffened-gas Rankine--Hugoniot relations, parameter-sweep coverage and the analytical comparison of three-dimensional spherical and two-dimensional cylindrical Rayleigh collapse.
+
+\section{Physical formulation and dimensionless parameters}
+\label{sec:formulation}
+
+\subsection{Problem configurations}
+
+We consider a planar liquid shock wave of post-shock pressure $p_s$ propagating in the $+x$ direction towards a rigid, impermeable, flat wall located at $x=0$ (figure~\ref{fig:schematic}). Two canonical bubble-layer geometries are investigated:
+\begin{enumerate}
+  \item \emph{Axisymmetric tandem bubble pair} (figure~\ref{fig:schematic}$a$): a wall-adjacent bubble (Bubble~2) of initial radius $R_2 = 1.0\,$mm sits at centre $x_2 = -\gamma_w R_2$ on the symmetry axis $r=0$, preceded by an upstream bubble (Bubble~1) of radius $R_1 = \eta R_2$ centred at $x_1 = x_2 - \beta R_2$. The planar shock starts at $x_{\mathrm{sh},0} = \min(x_2 - R_2, x_1 - R_1) - R_2$. This configuration isolates longitudinal acoustic shadowing, blast-wave re-energisation and rebound-synchronised backfire without lateral neighbour interference.
+  \item \emph{Two-dimensional periodic bubble curtains} (figure~\ref{fig:schematic}$b$): cylindrical gas cavities are arrayed periodically in the spanwise direction $y \in [-S_y/2, S_y/2]$ with lateral pitch $\lambda_y = S_y/R_2$. We compare single-row baselines, two-row \emph{aligned} curtains (Bubble~1 at $(x_1, 0)$ directly upstream of Bubble~2 at $(x_2, 0)$), and two-row \emph{staggered} curtains (upstream row shifted laterally by half a pitch to $(x_1, \pm S_y/2)$). Critically, aligned and staggered two-row curtains share the \emph{exact same slab void fraction} $\phi_g = \pi R_2^2(1 + \eta^2) / (S_y L_x)$, where $L_x = d + R_1 + R_2$ is the axial extent of the two-row bubble layer, isolating purely topological wave-interference effects.
+\end{enumerate}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_schematic.pdf}
+  \caption{Schematic of the two shock-driven near-wall cavitation configurations investigated: ($a$) axisymmetric tandem bubble pair with wall-adjacent Bubble~2 (radius $R_2$, stand-off $\gamma_w R_2$) and upstream Bubble~1 (radius $\eta R_2$, centre-to-centre separation $\beta R_2$); ($b$) two-dimensional periodic curtains with lateral pitch $\lambda_y R_2$ comparing aligned (shadowing) and staggered (wave-focusing) topologies at identical void fraction. The planar incident shock ($p_s, u_s$) travels in the $+x$ direction towards the rigid wall at $x=0$.}
+  \label{fig:schematic}
+\end{figure}
+
+\subsection{Governing five-equation compressible multiphase model}
+
+Because shock-induced collapse in water proceeds on microsecond timescales with liquid Mach numbers reaching $O(0.1)$--$O(1)$ and peak pressures of $0.2$--$2.5\,$GPa, viscous, surface-tension and phase-change effects are secondary to compressible inertia and shock--interface dynamics \citep{johnsen2009,beig2018,schmidmayer2020}. We adopt the quasi-conservative five-equation diffuse-interface Euler system of \citet{allaire2002}, formulated in unified axisymmetric ($s=1$) or planar two-dimensional ($s=0$) coordinates $(x,y)$ (where $y \equiv r$ for $s=1$):
+\begin{align}
+  \frac{\partial (\alpha_1 \rho_1)}{\partial t} + \frac{\partial (\alpha_1 \rho_1 u)}{\partial x} + \frac{1}{y^s}\frac{\partial (y^s \alpha_1 \rho_1 v)}{\partial y} &= 0, \label{eq:mass1} \\
+  \frac{\partial (\alpha_2 \rho_2)}{\partial t} + \frac{\partial (\alpha_2 \rho_2 u)}{\partial x} + \frac{1}{y^s}\frac{\partial (y^s \alpha_2 \rho_2 v)}{\partial y} &= 0, \label{eq:mass2} \\
+  \frac{\partial (\rho u)}{\partial t} + \frac{\partial (\rho u^2 + p)}{\partial x} + \frac{1}{y^s}\frac{\partial (y^s \rho u v)}{\partial y} &= 0, \label{eq:momx} \\
+  \frac{\partial (\rho v)}{\partial t} + \frac{\partial (\rho u v)}{\partial x} + \frac{1}{y^s}\frac{\partial (y^s \rho v^2)}{\partial y} + \frac{\partial p}{\partial y} &= 0, \label{eq:momy} \\
+  \frac{\partial E}{\partial t} + \frac{\partial [(E+p)u]}{\partial x} + \frac{1}{y^s}\frac{\partial [y^s (E+p)v]}{\partial y} &= 0, \label{eq:energy} \\
+  \frac{\partial \alpha_1}{\partial t} + u\frac{\partial \alpha_1}{\partial x} + v\frac{\partial \alpha_1}{\partial y} &= 0. \label{eq:alpha}
+\end{align}
+Here $\alpha_1$ and $\alpha_2 = 1 - \alpha_1$ denote the volume fractions of water (phase~1) and non-condensable gas (phase~2), $\rho = \alpha_1 \rho_1 + \alpha_2 \rho_2$ is the mixture density, $(u,v)$ is the velocity vector, $p_1 = p_2 = p$ is the common mechanical-equilibrium pressure, and $E = \rho e + \frac{1}{2}\rho(u^2+v^2)$ is the total energy per unit volume. Equation~\eqref{eq:alpha} preserves mechanical equilibrium across isolated material interfaces free of spurious pressure oscillations \citep{abgrall1996,allaire2002}.
+
+Each phase obeys the stiffened-gas equation of state (EOS),
+\begin{equation}
+  p_k = (\gamma_k - 1)\rho_k e_k - \gamma_k p_{\infty,k}, \qquad k = 1,2,
+\end{equation}
+which, evaluated at the common pressure $p$ and combined via isobaric internal-energy additivity $\rho e = \alpha_1\rho_1 e_1 + \alpha_2\rho_2 e_2$, yields the mixture rules:
+\begin{equation}
+  \frac{1}{\gamma - 1} = \frac{\alpha_1}{\gamma_1 - 1} + \frac{\alpha_2}{\gamma_2 - 1}, \qquad
+  \frac{\gamma p_\infty}{\gamma - 1} = \frac{\alpha_1 \gamma_1 p_{\infty,1}}{\gamma_1 - 1} + \frac{\alpha_2 \gamma_2 p_{\infty,2}}{\gamma_2 - 1}.
+\end{equation}
+Following \citet{johnsen2006,johnsen2009}, we use water parameters $\gamma_1 = 6.68$, $p_{\infty,1} = 4.05 \times 10^8\,$Pa and $\rho_{1,0} = 1000\,\mathrm{kg\,m^{-3}}$, and nominal diatomic-gas parameters $\gamma_2 = 1.4$, $p_{\infty,2} = 0$ and $\rho_{2,0} = 1.2\,\mathrm{kg\,m^{-3}}$, at ambient pressure $p_0 = 1.0 \times 10^5\,$Pa (with $\gamma_2$ varied across $[1.15,1.67]$ in Section~\ref{sec:robustness}). The ambient liquid sound speed is $c_0 = \sqrt{\gamma_1(p_0+p_{\infty,1})/\rho_{1,0}} = 1645.01\,\mathrm{m\,s^{-1}}$. Post-shock liquid states $(\rho_s, u_s, u_{\mathrm{sh}}, c_s)$ and the exact one-dimensional rigid-wall reflected pressure $p_{\mathrm{ref}}$ follow the stiffened-gas Rankine--Hugoniot relations summarised in Appendix~\ref{app:rh}. At our primary shock ratio $p_s/p_0 = 353$ ($p_s = 35.3\,$MPa, matching \citealt{johnsen2009}), we obtain $\rho_s = 1012.54\,\mathrm{kg\,m^{-3}}$, $u_s = 20.88\,\mathrm{m\,s^{-1}}$, $u_{\mathrm{sh}} = 1685.60\,\mathrm{m\,s^{-1}}$, $c_s = 1704.34\,\mathrm{m\,s^{-1}}$ and $p_{\mathrm{ref}} = 72.20\,$MPa ($p_{\mathrm{ref}}/p_s = 2.045$).
+
+\subsection{Dimensionless groups and erosion metrics}
+
+We non-dimensionalise lengths by $R_2$, velocities by the characteristic collapse speed $u_c = \sqrt{p_s/\rho_{1,0}}$, time by $t_c = R_2 / u_c$ (giving $u_c = 187.88\,\mathrm{m\,s^{-1}}$ and $t_c = 5.322\,\mu\mathrm{s}$ at $p_s/p_0 = 353$, with dimensionless time $t^* = t/t_c$), and pressures by $p_s$. The governing dimensionless parameters are:
+\begin{equation}
+  \eta = \frac{R_1}{R_2}, \qquad
+  \beta = \frac{d}{R_2}, \qquad
+  \gamma_w = \frac{H_2}{R_2}, \qquad
+  \lambda_y = \frac{S_y}{R_2}, \qquad
+  \Pi_s = \frac{p_s}{p_0},
+\end{equation}
+where $d = x_2 - x_1$ is the centre-to-centre longitudinal separation and $H_2 = -x_2$ is the stand-off distance of Bubble~2 from the wall.
+
+To quantify cavitation erosion potential independently of domain extent, we evaluate wall pressure $p_w(y,t) = p(0,y,t)$ and record:
+\begin{align}
+  p_{w,\max} &= \max_{y,\,t} p_w(y,t), \\
+  \mathcalI_w(y) &= \int_0^{t_{\mathrm{end}}} \max\!\left(p_w(y,t) - p_{\mathrm{ref}},\, 0\right)\dd t, \label{eq:Iw} \\
+  \mathcalE_w(y) &= \frac{1}{\rho_{1,0} c_0}\int_0^{t_{\mathrm{end}}} \left(p_w(y,t)-p_0\right)^2 \dd t, \\
+  \mathcalE_{w,\mathrm{exc}}(y) &= \frac{1}{\rho_{1,0} c_0}\int_0^{t_{\mathrm{end}}} \left[\max\!\left(p_w(y,t)-p_{\mathrm{ref}},\,0\right)\right]^2 \dd t, \label{eq:Ewexc}
+\end{align}
+where $\mathcalI_w$ (in $\mathrm{Pa\,s}$) and $\mathcalE_{w,\mathrm{exc}}$ (in $\mathrm{J\,m^{-2}}$) isolate impulse and acoustic energy delivered \emph{above} the planar rigid-wall reflection pressure $p_{\mathrm{ref}}$, attributable strictly to bubble collapse. Using the ambient linear acoustic impedance $\rho_{1,0}c_0$ omits rigid-wall pressure doubling (which introduces a constant factor of $1/4$ for incident flux) and high-pressure nonlinear impedance stiffening; these factors cancel in normalised ratios $\mathcalA_{\mathcalE}$ below, while absolute values in figure~\ref{fig:erosion}($b$) serve as consistent comparative indices. Area-integrated excess energy $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}$ is computed over $0 \le r \le 4.0 R_2$ with measure $2\pi r\,\dd r$ (units $\mathrm{J}$) in axisymmetric cases, and over one periodic pitch $y \in [-S_y/2, S_y/2]$ (units $\mathrm{J\,m^{-1}}$) in two-dimensional curtains. We also define the damage footprint radius $r_{\mathrm{dam}}/R_2$ as the outermost radial location where peak wall pressure exceeds $4.0\,p_{\mathrm{ref}}$ ($288.8\,$MPa at $\Pi_s = 353$). To isolate multi-bubble interaction effects cleanly, we define amplification factors relative to the corresponding single-bubble (or single-row curtain) baseline simulated at the \emph{exact same grid resolution $N_R$}:
+\begin{equation}
+  \mathcalA_1 = \frac{p_{w,\max}^{(1)}}{p_{w,\max}^{(0)}}, \qquad
+  \mathcalA = \frac{p_{w,\max}}{p_{w,\max}^{(0)}}, \qquad
+  \mathcalA_{\mathcalE} = \frac{\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}}{\mathcalE_{w,\mathrm{exc}}^{\mathrm{int},(0)}},
+\end{equation}
+where $p_{w,\max}^{(1)}$ denotes the peak pressure during the primary collapse window of Bubble~2 (prior to any delayed secondary collapse of Bubble~1), while $p_{w,\max}$ is the global multi-cycle maximum.
+
+\section{Numerical method and verification}
+\label{sec:numerics}
+
+\subsection{Finite-volume discretisation and CUDA GPU solver}
+
+Equations~\eqref{eq:mass1}--\eqref{eq:alpha} are solved in both a CPU C++17 code and an identical double-precision (FP64) CUDA mirror compiled for an NVIDIA GeForce RTX~3050 GPU (\texttt{sm\_86}, 8\,GB VRAM) using a structure-of-arrays memory layout. Spatial fluxes in the uniform core region (resolution $h = R_2 / N_R$) are reconstructed on primitive variables $(\alpha_1 \rho_1, \alpha_2 \rho_2, u, v, p, \alpha_1)$ using fifth-order WENO5-Z \citep{borges2008}, switching locally to MUSCL-minmod across strongly shocked interfaces ($|\Delta \alpha_1| > 0.05$ and $p_{\max} > 8\max(p_{\min}, 10^4\,\mathrm{Pa})$) and within algebraically stretched outer sponge buffers (stretching ratio $q = 1.14$, outer extent $\ge 12 R_2$ for axisymmetric runs and $\ge 20 R_2$ for periodic curtains) to suppress spurious boundary reflections. Inter-cell fluxes are computed with the HLLC Riemann solver \citep{toro1994} using Einfeldt--Roe wave-speed bounds and exact contact-consistent volume-fraction advection following \citet{johnsen2006}. In axisymmetric coordinates, the radial flux divergence is evaluated in conservative finite-volume form $(r_{j+1/2} F_{j+1/2} - r_{j-1/2} F_{j-1/2}) / (r_j \Delta r_j)$, adding the geometric pressure source term $+p/r_j$ explicitly to the right-hand side of the radial momentum equation~\eqref{eq:momy} only; this preserves exact hydrostatic equilibrium while avoiding axis singularities. Time integration uses the third-order SSP-RK3 scheme \citep{shu1988} at $\mathrm{CFL} = 0.30$.
+
+Initial bubble interfaces are smoothed with a hyperbolic tangent profile of half-width $\delta = 1.5 h$, clipped between $\epsilon_\alpha = 10^{-6}$ and $1 - \epsilon_\alpha$ (with an internal positivity margin $\epsilon_{\alpha,\min} = 10^{-7}$). In the GPU solver, a runtime stability monitor terminates integration cleanly if a localised trace-density cell drives the maximum characteristic wave-speed rate non-finite or $\Delta t / t_c < 10^{-10}$, preventing silent runaway without altering the governing equations. The GPU solver also exposes an optional runtime flag \texttt{--gamma2} for the gas-stiffness robustness study in Section~\ref{sec:robustness} (defaulting identically to $\gamma_2=1.4$). Boundary conditions enforce post-shock liquid inflow at the left boundary, reflective rigid-wall symmetry at $x=0$, symmetry at $r=0$ and outflow at $r=r_{\max}$ for axisymmetric cases, and exact periodicity at $y = \pm S_y/2$ for curtains. On modest axisymmetric grids ($N_R = 32$), the RTX~3050 FP64 solver runs roughly $2.4$--$8.7\times$ faster than single-core CPU execution depending on domain size and step count while maintaining tight parity.
+
+\subsection{Verification benchmarks and grid convergence}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_validation.pdf}
+  \caption{Verification and grid-convergence suite: ($a$) one-dimensional stiffened-gas shock reflection at $p_s/p_0 = 353$ compared with exact Rankine--Hugoniot theory (inset also reports the isolated Abgrall contact-advection error); ($b$) axisymmetric free-field Rayleigh collapse compared against the Keller--Miksis ODE at $p_\infty/p_0 = 353$; ($c$) single-bubble wall peak pressure scaling with stand-off distance $\gamma_w$ at $N_R=48$; ($d$) centreline wall-pressure histories across $N_R = 32, 48, 64, 96$, illustrating tight grid invariance of the Regime~I tandem amplification factor $\mathcalA$ across $N_R = 32, 48, 64$ (inset).}
+  \label{fig:validation}
+\end{figure}
+
+Four standard benchmarks verify the solver (figure~\ref{fig:validation} and table~\ref{tab:grid}):
+\begin{enumerate}
+  \item \emph{Abgrall one-dimensional liquid--gas contact advection} \citep{abgrall1996}: advecting an isolated gas slug ($\alpha_2 \in [10^{-6}, 1-10^{-6}]$) at $u = 100\,\mathrm{m\,s^{-1}}$ yields maximum relative pressure error $|p-p_0|/p_0 = 2.25 \times 10^{-11}$ (CPU; matching GPU runs to machine-level precision), confirming oscillation-free mechanical equilibrium.
+  \item \emph{One-dimensional stiffened-gas shock reflection} ($p_s/p_0 = 353$, figure~\ref{fig:validation}$a$): the simulated rigid-wall reflected pressure matches the exact Rankine--Hugoniot value $p_{\mathrm{ref}} = 72.20\,$MPa ($2.045\,p_s$) to a relative error of $3.17 \times 10^{-5}$.
+  \item \emph{Axisymmetric free-field Rayleigh collapse} ($p_\infty/p_0 = 353$, $N_R=48$, figure~\ref{fig:validation}$b$): initialised with the exact Laplace far-field pressure profile $p(r) = p_\infty + (p_0 - p_\infty)R_0/r$ for $r>R_0$ to avoid startup shocks, the equivalent bubble radius $R(t)/R_0 = V_2^{1/3}$ agrees with the Keller--Miksis ODE \citep{keller1980} to within $0.21\%$ maximum relative error through $t^*=0.6$ ($0.17\%\,R_0$ absolute) and $1.78\%$ relative error at $t^*=0.8$ ($1.07\%\,R_0$ absolute). The raw collapse-time discrepancy ($t_{c,\mathrm{DNS}}^* = 1.0341$ vs.\ $t_{c,\mathrm{KM}}^* = 0.9831$, $5.19\%$) is dominated by the finite outer boundary at $16 R_0$ (which lowers the effective driving pressure by $1 - R_0/16R_0 = 0.9375 \approx 0.938\,p_\infty$, accounting for $+3.2\%$ of the delay and leaving $\approx 1.8\%$ residual error). As expected for diffuse-interface capturing at $N_R=48$ \citep{schmidmayer2020}, gas-cushion softening shifts the minimum radius from $R_{\min,\mathrm{KM}} = 0.0733$ to $R_{\min,\mathrm{DNS}} = 0.3423$.
+  \item \emph{Grid convergence and amplification invariance} (figure~\ref{fig:validation}$d$, table~\ref{tab:grid}): we refine both the single-bubble baseline ($\gamma_w=1.5$, $\Pi_s=353$, $N_R = 32, 48, 64, 96$) and the peak focusing tandem pair ($\eta=1.0$, $\beta=2.4$, $N_R = 32, 48, 64$). Volume conservation converges quadratically ($V_{\max} = 1.00460, 1.00191, 1.00098, 1.00035$ for single; $1.00099$ for tandem at $N_R=64$). Using the exact non-uniform Richardson extrapolation formula of \citet{celik2008}, collapse time converges monotonically with grid convergence index $\mathrm{GCI} = 3.49\%$ (single, $p = 0.62$, $t_{c,2,\mathrm{ext}}^* = 1.0272$) and $\mathrm{GCI} = 2.42\%$ (tandem, $p = 0.59$, $t_{c,2,\mathrm{ext}}^* = 1.3846$). Observed orders below unity reflect the finite diffuse-interface width ($\delta = 1.5h$) and local MUSCL-minmod switching at shocked interfaces. Although raw inviscid pointwise pressure peaks grow slowly as shock fronts sharpen on finer grids (a well-known feature of Euler collapse simulations; \citealt{johnsen2009,beig2018}), the \emph{same-resolution amplification ratio} $\mathcalA = p_{w,\max}^{\mathrm{tandem}}/p_{w,\max}^{\mathrm{single}}$ for Regime~I primary collapse is tightly invariant across a factor-of-two refinement: $\mathcalA = 2.18, 2.13$ and $2.25$ at $N_R = 32, 48$ and $64$ ($<3\%$ deviation about the mean $2.19$). Note, however, that multi-cycle rebound-synchronised peaks in Regime~III and narrow off-axis curtain impacts exhibit stronger resolution sensitivity (quantified explicitly in Sections~\ref{sec:axisym} and~\ref{sec:curtains}).
+\end{enumerate}
+
+\begin{table}
+  \begin{center}
+  \setlength{\tabcolsep}{4pt}
+  \def~{\hphantom{0}}
+  \begin{tabular}{lcccccc}
+    Case / $N_R$ & $p_{w,\max}/p_s$ & $t_{c,2}^*$ & $\mathcalI_{w,\mathrm{ctr}}$ ($\mathrm{Pa\,s}$) & $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}$ ($\mathrm{J}$) & $u_{\max}/u_c$ & $V_{\max}$ \\
+    \midrule
+    Single, $N_R=32$ & 10.928 & 1.0815 & 497.2 & 0.3054 & 6.036 & 1.00460 \\
+    Single, $N_R=48$ & 14.337 & 1.0713 & 534.5 & 0.3744 & 6.859 & 1.00191 \\
+    Single, $N_R=64$ & 16.889 & 1.0641 & 548.5 & 0.4172 & 7.445 & 1.00098 \\
+    Single, $N_R=96$ & 20.661 & 1.0559 & 613.6 & 0.4893 & 8.533 & 1.00035 \\
+    Single GCI ($48,64,96$) & -- & $3.49\%$ & -- & -- & -- & -- \\
+    \midrule
+    Tandem ($1.0,2.4$), $N_R=32$ & 23.797 & 1.4251 & 638.8 & 0.6318 & 6.675 & 1.00460 \\
+    Tandem ($1.0,2.4$), $N_R=48$ & 30.530 & 1.4164 & 715.0 & 0.7732 & 8.362 & 1.00191 \\
+    Tandem ($1.0,2.4$), $N_R=64$ & 37.986 & 1.4114 & 823.5 & 0.8485 & 9.646 & 1.00099 \\
+    Tandem GCI ($32,48,64$) & -- & $2.42\%$ & -- & $31.17\%$ & -- & -- \\
+    \midrule
+    $\mathcalA$ ($N_R=32/48/64$) & \multicolumn{6}{c}{$2.178 \;/\; 2.129 \;/\; 2.249$ \quad ($<3\%$ spread about mean $2.185$)} \\
+  \end{tabular}
+  \caption{Grid-convergence study on the RTX~3050 GPU for the single-bubble baseline ($\gamma_w=1.5$, $p_s/p_0=353$) and peak-focusing tandem pair ($\eta=1.0$, $\beta=2.4$). Observed orders from \citet{celik2008} non-uniform Richardson extrapolation are $p=0.62$ (single $t_{c,2}^*$), $p=0.59$ (tandem $t_{c,2}^*$) and $p=0.82$ (tandem $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}$). Dashes indicate weakly sub-linear pointwise peak metrics for which the non-uniform ratio equation had no root in $p\in[0.05,6.0]$.}
+  \label{tab:grid}
+  \end{center}
+\end{table}
+
+\section{Single-bubble baseline and axisymmetric tandem dynamics}
+\label{sec:axisym}
+
+\subsection{Single-bubble stand-off scaling (Campaign A)}
+
+Nine single-bubble axisymmetric simulations at $N_R = 48$ establish the reference baseline across stand-off distance $\gamma_w \in [1.10, 5.00]$ (at $\Pi_s = 353$) and shock ratio $\Pi_s \in \{150, 353, 710\}$ (at $\gamma_w = 1.50$). As plotted in figure~\ref{fig:validation}($c$), the normalised peak wall pressure drops sharply from $p_{w,\max}^{(0)}/p_s = 61.490$ ($2170.6\,$MPa) at $\gamma_w = 1.10$ to $23.714$ ($837.1\,$MPa) at $\gamma_w = 1.25$, $14.781$ ($521.8\,$MPa) at $\gamma_w = 1.50$, $9.356$ at $\gamma_w = 2.00$, $7.321$ at $\gamma_w = 2.50$, $5.945$ at $\gamma_w = 3.00$ and $3.939$ ($139.0\,$MPa) at $\gamma_w = 5.00$, approaching the planar reflected-shock asymptote $p_{\mathrm{ref}}/p_s = 2.045$. (Note that the $3.1\%$ difference between Campaign~A CPU $14.781$ and table~\ref{tab:grid} GPU $14.337$ at $N_R=48$ reflects the Einfeldt--Roe/MUSCL-minmod interface limiter used in the GPU solver.) Least-squares regression yields $p_{w,\max}^{(0)}/p_s = 25.61\,\gamma_w^{-1.257}$ over $1.25 \le \gamma_w \le 5.00$ and $46.65\,\gamma_w^{-2.060}$ over the near-wall range $1.10 \le \gamma_w \le 3.00$, reflecting the transition from water-hammer micro-jet impact at low $\gamma_w$ to spherical acoustic spreading ($\propto \gamma_w^{-1}$) at larger stand-off \citep{johnsen2009,beig2018}. At fixed $\gamma_w = 1.50$, $p_{w,\max}^{(0)}/p_s$ remains nearly scale-invariant across shock strength ($14.509, 14.781$ and $15.020$ for $\Pi_s = 150, 353$ and $710$), while $t_{c,2}^*$ increases from $0.9616$ to $1.1882$ owing to stronger acoustic compressibility relative to $u_c$.
+
+\subsection{Three dynamical regimes in tandem collapse}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_axi_snapshots.pdf}
+  \caption{High-resolution ($N_R = 64$) composite snapshots comparing the three axisymmetric tandem collapse regimes at $\gamma_w = 1.5$, $p_s/p_0 = 353$: ($a$) Regime~I focusing ($\eta=1.00, \beta=2.40$); ($b$) Regime~II optimal shielding ($\eta=1.50, \beta=2.90$); ($c$) Regime~III giant-bubble backfire ($\eta=1.80, \beta=3.70$). Top half of each frame: greyscale numerical schlieren $\log_{10}(|\nabla\rho|R_2/\rho)$; bottom half: dimensionless pressure $p/p_s$. Solid contours denote the gas interface $\alpha_2 = 0.5$. The rigid wall lies at $x/R_2 = 0$.}
+  \label{fig:axi_snaps}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_xt_diagrams.pdf}
+  \caption{Centreline $x$--$t$ wave diagrams (top row, pressure $p/p_s$ with $\alpha_2 = 0.5$ interface contours) and corresponding wall-centreline pressure histories $p_w(0,t)/p_s$ (bottom row) from the four $N_R = 64$ axisymmetric flagships: ($a$) single bubble; ($b$) Regime~I focusing; ($c$) Regime~II shielding; ($d$) Regime~III backfire. Horizontal dashed lines mark the planar reflected-shock pressure $p_{\mathrm{ref}}/p_s = 2.045$. Peak labels report exact un-subsampled global maxima from the solver.}
+  \label{fig:xt}
+\end{figure}
+
+To map the interaction landscape, we executed Campaign~B at $N_R = 32$ (see Appendix~\ref{app:dataset} for exact coverage: $64$ strictly clean runs comprising $44$ core $(\eta,\beta)$ pairs at $\gamma_w=1.5, \Pi_s=353$ including onset columns at $\eta=1.65$ and $\eta=1.72$, $15$ out-of-sample sensitivity runs spanning all three regimes at varied $\gamma_w \in \{1.15,2.20\}$ and $\Pi_s \in \{150,710\}$, and $5$ matching $N_R=32$ single-bubble references). Four representative cases were then re-simulated at $N_R = 64$ with full field snapshots and $x$--$t$ histories (figures~\ref{fig:axi_snaps} and~\ref{fig:xt}; table~\ref{tab:flagships}).
+
+Three qualitatively distinct dynamical regimes emerge:
+\begin{enumerate}
+  \item \emph{Regime~I: Primary cascade focusing} ($\eta=1.00, \beta=2.40$, figures~\ref{fig:axi_snaps}$a$, \ref{fig:xt}$b$). Because Bubble~1 and Bubble~2 share the same radius, the incident shock drives them into closely synchronised collapse. (In the solver output, the recorded global volume minimum $t_{c,1}^* = 1.694$ exceeds $t_{c,2}^* = 1.410$ because strong mutual coupling drives Bubble~1's global minimum onto its rebound/secondary compression cycle after its initial collapse front launches a blast ahead of Bubble~2.) The blast wave emitted by Bubble~1 overtakes Bubble~2 directly during its final inertial involution (figure~\ref{fig:axi_snaps}$a$, $t^*=1.36$), steepening its axial micro-jet from $u_{\max}/u_c = 7.45$ (single) to $9.66$ and slamming the wall with $p_{w,\max} = 35.034\,p_s$ ($1236.7\,$MPa, $\mathcalA = 2.074$ at $N_R=64$; $839.9\,$MPa, $\mathcalA = 2.105$ at $N_R=32$). A second intense shock spike ($\approx 32.9\,p_s$) arrives at $t^* \approx 2.26$ from the rebound-coupled torus (figure~\ref{fig:xt}$b$). Consequently, integrated excess erosion energy doubles ($\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}} = 0.8510$ vs.\ $0.4175\,$J, $2.04\times$), and the damage footprint expands from $r_{\mathrm{dam}}/R_2 = 1.72$ to $2.82$ ($2.67\times$ damaged area at $N_R=64$; $6.0\times$ at $N_R=32$). At closer stand-off $\gamma_w = 1.15$ ($\eta=1.00, \beta=2.90$), focusing drives wall loading to $72.093\,p_s$ ($2544.9\,$MPa).
+
+  \item \emph{Regime~II: Optimal acoustic shielding window} ($\eta=1.50, \beta=2.90$, figures~\ref{fig:axi_snaps}$b$, \ref{fig:xt}$c$). Increasing the upstream bubble to $\eta = 1.50$ both widens its acoustic shadow behind the rarefaction fan and delays its collapse well beyond that of Bubble~2 ($t_{c,1}^* = 3.179$ vs.\ $t_{c,2}^* = 1.675$ at $N_R=64$). Bubble~2 therefore collapses in a strongly rarefied, depressurised wake with reduced jet speed ($u_{\max}/u_c = 5.79$), lowering peak wall pressure to $7.545\,p_s$ ($266.3\,$MPa, $\mathcalA = 0.447$, a $55.3\%$ reduction at $N_R=64$; $6.075\,p_s$, $\mathcalA = 0.537$ at $N_R=32$) and eliminating the damage zone entirely ($r_{\mathrm{dam}}/R_2 = 0.00$). At $\gamma_w = 1.15$, attenuation reaches $71.1\%$ ($\mathcalA = 0.289$, dropping from $1347.0\,$MPa to $389.9\,$MPa). Crucially, Bubble~1's own collapse at $t^* = 3.18$ occurs far enough upstream that its emitted blast decays geometrically before reaching $x=0$, leaving the wall peak safely below the baseline.
+
+  \item \emph{Regime~III: Giant-bubble shielding backfire} ($\eta=1.80, \beta=3.70$, figures~\ref{fig:axi_snaps}$c$, \ref{fig:xt}$d$). When the upstream bubble grows beyond $\eta \approx 1.65$, it initially behaves as an \emph{even stronger} shield: primary collapse of Bubble~2 is suppressed to $\mathcalA_1 = 0.398$--$0.809$ across all six $\eta = 1.80$ core cases ($\mathcalA_1 = 0.535$ at $\beta = 3.70$, and $\approx 6.9\,p_s$ at $t^* \approx 1.95$ in figure~\ref{fig:xt}$d$). However, because Bubble~1 stores potential energy scaling as $\eta^3$ ($\approx 5.8\times$ that of Bubble~2 at $\eta = 1.80$), its delayed collapse and rebound excite a violent secondary compression wave that drives re-collapse of the wall-adjacent gas cloud. In Campaign~B ($N_R = 32$), this delayed event at $t^* = 3.489$ reaches $42.796\,p_s$ ($1510.7\,$MPa, $\mathcalA = 3.786$), nearly \emph{four times} the single-bubble baseline and \emph{seven times} the optimal shield. At $N_R = 64$, the same mechanism produces a clear two-cycle sequence: Bubble~1 reaches its first collapse minimum ($V_1 = 0.017$) at $t^* = 1.98$, rebounds to drive a sharp wall spike ($20.5\,p_s$) at $t^* = 2.40$, and collapses a second time ($V_1 = 0.014$) at $t^* = 3.26$ to produce the global peak $25.836\,p_s = 912.0\,$MPa at $t^* = 3.351$ ($\mathcalA = 1.530$; figure~\ref{fig:xt}$d$), followed by weaker decaying spikes of $8.7$ and $8.3\,p_s$ ($t^*=4.16, 4.26$) before ending at $V_1 = 0.012$ ($t^*=4.50$). It also elevates impulse above even Regime~I ($\mathcalI_{w,\mathrm{ctr}} = 1014.4$ vs.\ $942.4\,\mathrm{Pa\,s}$). Note that because multi-cycle rebound synchronisation is acutely sensitive to gas-cushion resolution, the peak backfire amplitude drops from $\mathcalA = 3.786$ at $N_R=32$ to $1.530$ at $N_R=64$, though backfire persists robustly across both resolutions.
+\end{enumerate}
+
+\begin{table}
+  \begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{2.4pt}
+  \def~{\hphantom{0}}
+  \begin{tabular}{lcccccccc}
+    Flagship case & $N_R$ & Grid & $p_{w,\max}/p_s$ & MPa & $\mathcalI_{w,\mathrm{ctr}}$ & $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}$ & $r_{\mathrm{dam}}/R_2$ & $u_{\max}/u_c$ \\
+    \midrule
+    Single ($\eta=0$) & 64 & $332\times217$ & 16.888 & ~596.2 & ~548.8 & ~0.4175 & 1.72 & ~7.45 \\
+    Focusing ($1.00, 2.40$) & 64 & $486\times217$ & 35.034 & 1236.7 & ~942.4 & ~0.8510 & 2.82 & ~9.66 \\
+    Shielding ($1.50, 2.90$) & 64 & $550\times262$ & ~7.545 & ~266.3 & ~814.7 & ~0.5937 & 0.00 & ~5.79 \\
+    Backfire ($1.80, 3.70$) & 64 & $620\times296$ & 25.836 & ~912.0 & 1014.4 & ~0.8181 & 1.82 & 10.59 \\
+    \midrule
+    Curt.\ aligned ($\lambda_y=6.5$) & 48 & $409\times312$ & ~3.622 & ~127.9 & ~142.9 & ~6.6948 & 0.00 & ~1.64 \\
+    Curt.\ staggered ($\lambda_y=6.5$) & 48 & $409\times312$ & ~6.386 & ~225.4 & ~250.0 & 41.3328 & 0.00 & ~2.42 \\
+  \end{tabular}
+  \caption{Summary of the six high-resolution GPU flagship simulations ($p_s/p_0 = 353$, $\gamma_w = 1.50$; $V_{\max} \le 1.0010$). Units: $\mathcalI_{w,\mathrm{ctr}}$ in $\mathrm{Pa\,s}$; $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}$ in $\mathrm{J}$ (axisymmetric) or $\mathrm{J\,m^{-1}}$ (two-dimensional curtains). The minor difference between Focusing $N_R=64$ here ($35.034\,p_s$ at the first spike $t^*=1.508$, $14\,868$ steps with 16 snapshot stops) and table~\ref{tab:grid} ($37.986\,p_s$ at the second spike $t^*=2.261$, $13\,612$ steps) reflects time-step sequencing sensitivity of narrow inviscid Euler collapse spikes.}
+  \label{tab:flagships}
+  \end{center}
+\end{table}
+
+\section{Wave--collapse synchronisation theory and three-regime model}
+\label{sec:theory}
+
+\subsection{Dimensionless synchronisation number \texorpdfstring{$\Theta$}{Theta}}
+
+To predict the boundary between Regime~I focusing and Regime~II shielding from first principles, we compare the arrival time $t_{b,1\to2}$ of Bubble~1's collapse blast wave at Bubble~2 against the unperturbed collapse time $\tau_{c,2}^{(0)}$ of Bubble~2 \citep{sankin2005}. Taking the instant the incident shock crosses Bubble~1 as $t=0$, Bubble~1 collapses after $\tau_{c,1} \approx \eta(\tau_0 + u_c/u_{\mathrm{sh}})$ (where $\tau_0 = 0.98$ is the baseline dimensionless Keller--Miksis collapse coefficient at $\Pi_s=353, \gamma_2=1.4$) and emits a liquid blast travelling at the post-shock sound speed $c_s$ across separation $\beta R_2$. Meanwhile, the incident shock reaches Bubble~2 at $t_{\mathrm{arr},2} = \beta (u_c/u_{\mathrm{sh}})$. Normalising the relative arrival time by $\tau_{c,2}^{(0)} = \tau_0 + u_c/u_{\mathrm{sh}}$ defines the \emph{wave--collapse synchronisation number}:
+\begin{equation}
+  \Theta \equiv \frac{t_{b,1\to2} - t_{\mathrm{arr},2}}{\tau_{c,2}^{(0)}}
+  = \eta + \frac{\beta\,(u_c/c_s - u_c/u_{\mathrm{sh}})}{\tau_0 + u_c/u_{\mathrm{sh}}}.
+  \label{eq:theta}
+\end{equation}
+Physically, $\Theta \approx 1$ means Bubble~1's blast strikes Bubble~2 precisely at the instant of maximum radial compression, maximising energy transfer and jet acceleration. Because $c_s = 1704.34 > u_{\mathrm{sh}} = 1685.60\,\mathrm{m\,s^{-1}}$ in weakly compressible water, the drift factor is slightly \emph{negative} ($u_c/c_s - u_c/u_{\mathrm{sh}} = -1.23 \times 10^{-3}$ at $\Pi_s=353$, or $-2.56 \times 10^{-3}$ when post-shock advection $u_s$ is included in the downstream acoustic speed $c_s + u_s$). Thus, $\Theta$ is governed primarily by $\eta$ with a very weak negative drift in $\beta$ and $\Pi_s$ (e.g.\ at $\eta=1.0$, $\Theta$ shifts from $0.9973$ at $\beta=2.40$ to $0.9942$ at $\beta=5.15$).
+
+\subsection{Three-regime reduced-order model and cross-validation}
+
+We model the primary-collapse amplification factor $\mathcalA_1$ as the product of a geometric acoustic-shadowing factor \citep{bremond2006} and a Gaussian synchronisation gate:
+\begin{equation}
+\begin{aligned}
+  \mathcalA_1^{\mathrm{mod}}(\eta,\beta,\Theta)
+  ={}& \underbrace{\mathrm{clip}\!\left[1 - c_{\mathrm{sh}}\!\left(1 - \frac{\beta}{\sqrt{\beta^2+\eta^2}}\right),\, 0.10,\, 1\right]}_{\phi_{\mathrm{sh}}(\eta,\beta)} \\
+  &\times \left[1 + c_b \left(\frac{\eta}{\beta}\right)^{\nu} \exp\!\left(-\frac{(\Theta - \Theta_0)^2}{\sigma_\Theta^2}\right)\right],
+\end{aligned}
+\label{eq:modelA1}
+\end{equation}
+where $1 - \beta/\sqrt{\beta^2+\eta^2}$ is a thin-disc approximation to the normalised solid angle subtended by Bubble~1 as viewed from Bubble~2's centre (matching the exact spherical-cap fraction $1 - \sqrt{\beta^2-\eta^2}/\beta$ to leading order $\tfrac{1}{2}(\eta/\beta)^2$ for $\beta\gg\eta$, and lying $15$--$22\%$ below it across the core sweep; the fitted coefficient $c_{\mathrm{sh}} > 1$ compensates both for this geometric factor and for acoustic diffraction beyond the ray shadow cone). To capture Regime~III backfire over multi-cycle timescales, we introduce the secondary-collapse envelope $\mathcalA_2^{\mathrm{mod}}$ scaled by Bubble~1's initial potential energy ($\propto \eta^3$), activated above a critical size ratio $\eta_{\mathrm{bf}}$ and modulated by spatial focusing around the rebound-synchronisation distance $\beta_{\mathrm{bf}}$:
+\begin{equation}
+\begin{aligned}
+  \mathcalA_2^{\mathrm{mod}}(\eta,\beta)
+  ={}& c_{\mathrm{bf}}\,\eta^3 \left[1 + \exp\!\left(-\frac{\eta - \eta_{\mathrm{bf}}}{w_\eta}\right)\right]^{-1} \\
+  &\times \left[0.25 + 0.75\exp\!\left(-\frac{(\beta - \beta_{\mathrm{bf}})^2}{w_\beta^2}\right)\right],
+\end{aligned}
+\label{eq:modelA2}
+\end{equation}
+yielding the global multi-cycle prediction $\mathcalA_{\mathrm{mod}} = \max(\mathcalA_1^{\mathrm{mod}}, \mathcalA_2^{\mathrm{mod}})$. (The fixed pedestal $0.25$ prevents vanishing large-$\beta$ amplification, though it slightly underpredicts the isolated distant peak at $\eta=1.80, \beta=6.80$.)
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_regime_map.pdf}
+  \caption{Three-regime phase diagram across the size-ratio--separation $(\eta,\beta)$ plane at $\gamma_w=1.5, p_s/p_0=353$ ($n=44$ core Campaign~B runs at $N_R=32$, including the $\eta=1.65$ and $\eta=1.72$ onset columns): ($a$) primary-collapse amplification $\mathcalA_1$; ($b$) global multi-cycle peak amplification $\mathcalA$. Colour shading is centred at unity ($\mathrm{RdBu\_r}$); filled circles mark DNS coordinates. Solid black curves denote the DNS neutral contour ($\mathcalA_1=1$ or $\mathcalA=1$); dashed curves show the analytical three-regime model~\eqref{eq:modelA1}--\eqref{eq:modelA2}. Grey hatched regions indicate overlapping initial geometries ($\beta < 1 + \eta + 0.3$).}
+  \label{fig:regime_map}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_sync_collapse.pdf}
+  \caption{Validation of the wave--collapse synchronisation theory across $44$ core runs (filled symbols, coloured by regime) and $15$ out-of-sample sensitivity runs spanning all three regimes (open diamonds at $\gamma_w \in \{1.15,2.20\}$ and $p_s/p_0 \in \{150,710\}$): ($a$) primary amplification $\mathcalA_1$ versus $\Theta$ (vertical dotted line marks $\Theta = 1.15$); ($b$) parity plot of global model prediction $\mathcalA_{\mathrm{mod}}$ against DNS $\mathcalA$ ($R^2 = 0.8908$, strict accuracy $70.5\%$, decisive accuracy $96.7\%$ for $|\mathcalA-1|>0.07$); ($c$) normalised peak axial liquid jet speed $u_{\mathrm{jet},2}/u_{\mathrm{jet}}^{(0)}$ versus $\Theta$.}
+  \label{fig:sync_collapse}
+\end{figure}
+
+Nonlinear least-squares calibration against the $44$ core Campaign~B runs yields the full ten-parameter model:
+\begin{itemize}
+  \item Primary model~\eqref{eq:modelA1}: $c_{\mathrm{sh}} = 4.390$, $c_b = 15.000$ (at upper box bound), $\nu = 2.363$, $\Theta_0 = 0.913$, $\sigma_\Theta = 0.290$, achieving $R^2 = 0.9573$ and $\mathrm{RMSE} = 0.0652$.
+  \item Backfire envelope~\eqref{eq:modelA2}: $c_{\mathrm{bf}} = 4.894$, $\eta_{\mathrm{bf}} = 2.000$ (at upper box bound), $w_\eta = 0.111$, $\beta_{\mathrm{bf}} = 3.875$, $w_\beta = 0.621$, giving a combined global fit of $R^2 = 0.8908$ and $\mathrm{RMSE} = 0.1884$.
+\end{itemize}
+To diagnose $(c_{\mathrm{bf}}, \eta_{\mathrm{bf}})$ collinearity across the steep onset cliff ($\eta=1.65 \to 1.72 \to 1.80$), we also calibrate a \emph{parsimonious seven-parameter variant} with $\Theta_0 = 1.0$, $\nu = 2.0$ (spherical $r^{-2}$ energy spreading) and $w_\eta = 0.06$ fixed ($c_{\mathrm{sh}} = 4.430$, $c_b = 9.576$, $\sigma_\Theta = 0.266$; $c_{\mathrm{bf}} = 1.118$, $\eta_{\mathrm{bf}} = 1.770$, $\beta_{\mathrm{bf}} = 3.878$, $w_\beta = 0.622$). Table~\ref{tab:models} compares both models via in-sample fit, corrected Akaike information criterion ($\mathrm{AICc}$), stratified six-fold cross-validation ($\mathrm{CV}$-$R^2$, $\mathrm{CV}$-$\mathrm{RMSE}$, identical optimisation bounds) and out-of-sample testing on the $15$ sensitivity runs spanning Regimes~I--III.
+
+\begin{table}
+  \begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{lccccccc}
+    Model ($k$) & $R^2(\mathcalA_1)$ & $R^2(\mathcalA)$ & Decisive & $\mathrm{AICc}$ & $\mathrm{CV}$-$R^2$ & $\mathrm{CV}$-RMSE & OOS ($\mathcalA_1$/3-reg.) \\
+    \midrule
+    Full ($k=10$) & 0.9573 & 0.8908 & $96.7\%$ ($29/30$) & $-120.2$ & 0.033 & 0.561 & $93.3\%$/$86.7\%$ \\
+    Parsim.\ ($k=7$) & 0.8767 & 0.8585 & $90.0\%$ ($27/30$) & $-118.4$ & 0.041 & 0.558 & $66.7\%$/$60.0\%$ \\
+  \end{tabular}
+  \caption{Comparison of the full ten-parameter and parsimonious seven-parameter ($\Theta_0=1.0, \nu=2.0, w_\eta=0.06$ fixed) reduced-order models across the $44$ core runs (stratified six-fold cross-validation) and $15$ out-of-sample sensitivity runs.}
+  \label{tab:models}
+  \end{center}
+\end{table}
+
+Figures~\ref{fig:regime_map} and~\ref{fig:sync_collapse} demonstrate the physical fidelity and honest limitations of this reduced-order description. The $44$ core runs partition into $18$ Regime~I focusing cases ($\mathcalA_1 \ge 1$), $16$ Regime~II shielding cases ($\mathcalA_1 < 1, \mathcalA < 1$), and $10$ Regime~III backfire cases ($\mathcalA_1 < 1, \mathcalA \ge 1$). In figure~\ref{fig:regime_map}($b$), the analytical neutral contour tracks both the Regime~I--II transition near $\eta \approx 1.25$ and the steep Regime~III backfire island emerging above $\eta \approx 1.65$ and peaking near $\beta \approx 3.88$. On the $30$ decisive core cases ($|\mathcalA - 1| > 0.07$), the full model achieves $96.7\%$ accuracy ($29/30$; strict accuracy $70.5\%$, Regime~III recall $80.0\%$), and out of sample across all $15$ sensitivity runs retains $93.3\%$ ($14/15$) accuracy on $\mathcalA_1 \ge 1$ and $86.7\%$ ($13/15$) three-regime accuracy. Crucially, the low stratified $\mathrm{CV}$-$R^2$ ($0.033$--$0.041$) for \emph{both} models arises because holding out the solitary extreme peak ($\mathcalA=3.786$ at $\eta=1.80, \beta=3.70$, more than $2.3\times$ taller than its nearest $\eta=1.72$ neighbour $\mathcalA=1.643$) penalises squared-error cross-validation severely. The close $\mathrm{AICc}$ difference ($\Delta\mathrm{AICc} = 1.86$) between the $k=10$ and $k=7$ models highlights that while the timing boundary $\Theta \lesssim 1.15$ is tightly identified ($R^2(\mathcalA_1)=0.9573$), predicting the \emph{exact amplitude} of the resonant backfire spike requires resolving the multi-cycle rebound physics beyond a simple logistic envelope. Figure~\ref{fig:sync_collapse}($c$) shows that peak axial liquid jet speed mirrors the same transition with substantial scatter, spanning $0.96$--$1.22\times$ in Regime~I, $0.58$--$1.32\times$ in Regime~II and $0.73$--$1.80\times$ in Regime~III.
+
+\subsection{Onset cliff and physical robustness across all three regimes}
+\label{sec:robustness}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig7_backfire_robustness.pdf}
+  \caption{Onset sharpness and all-regime gas-stiffness robustness ($N_R = 32$, $\gamma_w = 1.50, p_s/p_0 = 353$): ($a$) primary ($\mathcalA_1$) and global multi-cycle ($\mathcalA$) amplification across $\eta = 1.25, 1.50, 1.65, 1.72, 1.80$ near optimal rebound separation ($\beta \approx 3.6$--$4.2$), tracing the steep Regime~II--III cliff; ($b$) sensitivity of Regimes~I ($\eta=1.00,\beta=2.40$), II ($\eta=1.50,\beta=2.90$) and III ($\eta=1.80,\beta=3.70$) to the gas polytropic exponent $\gamma_2 \in \{1.15, 1.25, 1.40, 1.67\}$, each normalised by its own single-bubble baseline at identical $\gamma_2$.}
+  \label{fig:robustness}
+\end{figure}
+
+Three targeted suites at $N_R = 32$ probe the sharpness and physical robustness of the three-regime map (figure~\ref{fig:robustness}):
+\begin{enumerate}
+  \item \emph{Fine onset-cliff resolution ($\eta = 1.65$ and $1.72$).} Eight additional runs between $\eta = 1.50$ and $\eta = 1.80$ trace a remarkably steep, reproducible transition (figure~\ref{fig:robustness}$a$): at $\eta = 1.65$, primary collapse stays strongly shielded ($\mathcalA_1 = 0.458$--$0.736$) while the global peak touches unity at $\beta=3.60$ ($\mathcalA = 1.019$, $406.7\,$MPa; $0.908$ at $\beta=3.10$, $0.824$--$0.842$ at $\beta=4.10,4.90$); at $\eta = 1.72$, primary collapse remains shielded ($\mathcalA_1 = 0.441$--$0.717$) while backfire surges unmistakably to $\mathcalA = 1.255$ ($\beta=3.20$), $1.197$ ($\beta=3.70$) and $1.643$ ($\beta=4.20$, $655.5\,$MPa) before subsiding to $0.988$ ($\beta=4.90$). The backfire peak therefore climbs super-exponentially from $\mathcalA = 0.88$ ($\eta=1.50$) $\to 1.02$ ($1.65$) $\to 1.64$ ($1.72$) $\to 3.79$ ($1.80$).
+
+  \item \emph{All-regime gas polytropic exponent $\gamma_2$ (vapour softening vs.\ non-condensable gas).} Running paired single-bubble and tandem simulations across $\gamma_2 = 1.15, 1.25, 1.40$ and $1.67$ tests how gas cushioning modulates every regime (figure~\ref{fig:robustness}$b$):
+  \emph{Regime~I} focusing persists strongly for air ($\mathcalA = 2.105$, $839.9\,$MPa) and monatomic gas ($\gamma_2=1.67$: $\mathcalA = 1.526$, $558.3\,$MPa), whereas at $\gamma_2=1.15$ the violent single-bubble baseline ($904.0\,$MPa vs.\ $399.0\,$MPa for air) lowers the relative ratio to $0.814$ despite a high absolute tandem peak ($735.5\,$MPa, $r_{\mathrm{dam}}/R_2=2.26$).
+  \emph{Regime~II} optimal shielding is completely robust across all gases ($\mathcalA = 0.473, 0.537, 0.614$ for $\gamma_2 = 1.15, 1.40, 1.67$).
+  \emph{Regime~III} backfire shields primary collapse in every gas ($\mathcalA_1 = 0.255, 0.554, 0.535, 0.572$) and nearly doubles excess erosion energy ($\mathcalA_{\mathcalE} = 1.781, 1.850, 1.998, 1.960$). Backfire persists for all non-condensable and mildly softened gases ($\mathcalA = 1.106$ at $\gamma_2=1.25$, $3.786$ at $1.40$, and $1.035$ at $1.67$), peaking sharply at diatomic air ($\gamma_2=1.40$) owing to rebound-period resonance; for strongly softened vapour-like gas ($\gamma_2 = 1.15$), the relative ratio falls to $\mathcalA = 0.452$ even though absolute tandem pressure ($409.0\,$MPa) matches $\gamma_2 = 1.25$ ($433.0\,$MPa) and exceeds $\gamma_2 = 1.67$ ($378.5\,$MPa).
+
+  \item \emph{Stand-off and shock-strength dependence.} At $\eta=1.80, \beta=3.70$, backfire persists at increased stand-off $\gamma_w = 2.20$ ($\mathcalA = 1.150$, $285.2\,$MPa vs.\ $248.0\,$MPa single), whereas at doubled shock strength $p_s/p_0 = 710$ the altered acoustic-to-inertial timing shifts resonance away from $\beta = 3.70$, allowing primary shielding to dominate ($\mathcalA = 0.707$, $612.3\,$MPa vs.\ $866.0\,$MPa single). This directly explains the two conservative over-predictions appearing as open diamonds at $\mathcalA_{\mathrm{mod}} \approx 4.0$ in figure~\ref{fig:sync_collapse}($b$), since~\eqref{eq:modelA2} was calibrated at fixed $\gamma_w = 1.50, \Pi_s = 353$.
+\end{enumerate}
+
+\section{Multi-bubble periodic curtains and staggered wave-confluence scaling}
+\label{sec:curtains}
+
+\subsection{Huygens-wavelet confluence timing scaling}
+
+We now consider how the tandem shielding-to-focusing mechanism translates to laterally periodic two-dimensional bubble curtains of identical void fraction \citep[figure~\ref{fig:schematic}$b$;][]{dear1988,wang1999}. In a \emph{staggered} curtain, the incident shock passes between adjacent upstream bubbles centred at $y = \pm S_y/2$ (inner edges at $y = \pm(S_y/2 - R_1)$), launching two symmetric cylindrical Huygens compression wavelets that expand inward at the post-shock sound speed $c_s$ while the incident shock advances at $u_{\mathrm{sh}}$. These two wavelets coalesce at the symmetry line $y = 0$ precisely within the shock transit time $t = d/u_{\mathrm{sh}}$ to the downstream row when $c_s t = (S_y - 2R_1)/2$, giving the kinematic confluence scaling:
+\begin{equation}
+  \beta_{\mathrm{MS}}(\lambda_y, \eta) = \frac{\lambda_y - \eta}{2\tan\theta_d}
+  \quad \Longleftrightarrow \quad
+  \lambda_y^*(\beta, \eta) = \eta + 2\beta\tan\theta_d,
+  \quad \theta_d = \arctan(c_s/u_{\mathrm{sh}}).
+  \label{eq:mach_stem}
+\end{equation}
+(Note that because the post-shock flow is slightly subsonic relative to the shock, $M_{\mathrm{post}} = (u_{\mathrm{sh}}-u_s)/c_s = 0.977 < 1$, $\theta_d = 45.32^\circ$ represents a Huygens-wavelet arrival-timing ratio rather than a classical supersonic Mach angle, whose lab-frame shock-intersection angle is $\chi_{\mathrm{lab}} = 12.23^\circ$.) At $\eta = 1.0$, equation~\eqref{eq:mach_stem} yields $\lambda_y^* = 6.26$ for $\beta = 2.6$ and $\lambda_y^* = 5.04$ for $\beta = 2.0$.
+
+\subsection{Aligned versus staggered curtains: DNS and grid convergence}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig8_curtain_snapshots.pdf}
+  \caption{High-resolution ($N_R = 48$) composite snapshots of two-dimensional periodic curtains at the resonant pitch $\lambda_y = 6.5$ ($\eta=1.0, \beta=2.6$, identical void fraction): ($a$) aligned curtain; ($b$) staggered curtain. Top half: numerical schlieren; bottom half: pressure $p/p_s$ (note colour-bar upper limit $4.0\,p_s$). At $t^* = 5.92$, the unshielded downstream bubble in the staggered lattice collapses violently onto the rigid wall under converging oblique waves ($p_{w,\max} = 6.386\,p_s$, $+76.3\%$ higher than the aligned curtain at $3.622\,p_s$).}
+  \label{fig:curt_snaps}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig9_curtain_scaling.pdf}
+  \caption{Topological scaling in two-dimensional periodic curtains ($N_R = 24$, normalised by the matching single-row curtain at identical $\lambda_y$): ($a$) peak wall-pressure amplification $\mathcalA_{\mathrm{curt}}$ versus lateral pitch $\lambda_y$ for matched aligned (open markers, dashed) and staggered (filled markers, solid) pairs at $(\eta,\beta) = (1.0,2.6), (1.4,2.8)$ and the independent test $(1.0,2.0)$; vertical dotted lines mark the Huygens-confluence pitches $\lambda_y^* = 6.26$ ($\beta=2.6$) and $5.04$ ($\beta=2.0$). ($b$) Staggered-to-aligned pressure contrast $\mathcalA_{\mathrm{stag}}/\mathcalA_{\mathrm{alig}}$ (left axis, solid) and excess erosion energy contrast $\mathcalE_{w,\mathrm{exc}}^{\mathrm{stag}}/\mathcalE_{w,\mathrm{exc}}^{\mathrm{alig}}$ (right log axis, dashed) versus confluence ratio $\beta_{\mathrm{MS}}/\beta$.}
+  \label{fig:curt_scaling}
+\end{figure}
+
+Campaign~C comprises $22$ strictly verified $N_R = 24$ periodic curtain runs at $\beta = 2.6$ ($6$ single-row baselines across $\lambda_y \in [2.6, 8.0]$ plus $16$ two-row aligned/staggered runs), supplemented by $8$ runs at a second independent separation $\beta = 2.0$ ($\lambda_y \in \{3.2, 4.0, 5.0, 6.5\}$) and a three-level curtain grid-convergence check at $\lambda_y = 6.5$ ($N_R = 24, 36, 48$). Three key findings emerge (figures~\ref{fig:curt_snaps} and~\ref{fig:curt_scaling}):
+\begin{enumerate}
+  \item \emph{Compliant-barrier limit at tight pitch ($\lambda_y \le 3.2$).} When the spanwise gap narrows below $\approx 1.2 R_2$, the dense cylindrical bubble layer behaves as an impedance-mismatched compliant screen (slab void fraction $\approx 50$--$60\%$). Single-row peak wall pressures saturate near $p_{\mathrm{ref}}/p_s$ ($2.123, 2.152$ and $2.115$ at $\lambda_y = 2.6, 3.2$ and $4.0$) with prolonged collapse times ($t_{c,2}^* = 10.91, 10.50$ and $8.50$), before climbing to $2.170, 2.285$ and $2.766$ ($t_{c,2}^* = 5.05, 3.57$ and $2.33$) as $\lambda_y$ opens to $5.0, 6.5$ and $8.0$. At $\lambda_y = 2.6$, the aligned two-row curtain weakly attenuates the wall peak ($\mathcalA_{\mathrm{curt}} = 0.980$, $73.4\,$MPa).
+
+  \item \emph{Topological divergence across two separations ($\beta = 2.6$ and $\beta = 2.0$).} Once the pitch opens sufficiently for lateral wave diffraction, staggered curtains systematically outperform aligned curtains of \emph{identical void fraction}. At $\eta = 1.0, \beta = 2.6$, $\mathcalA_{\mathrm{stag}}/\mathcalA_{\mathrm{alig}}$ increases non-monotonically from $1.067$ at $\lambda_y = 3.2$ ($1.160$ at $4.0$, $1.080$ at $5.0$) to a maximum of $1.312$ ($+31.2\%$) at $\lambda_y = 6.5$ ($\mathcalA_{\mathrm{stag}} = 1.939$, $156.4\,$MPa vs.\ $\mathcalA_{\mathrm{alig}} = 1.479$, $119.3\,$MPa; $\beta_{\mathrm{MS}}/\beta = 1.05$), declining modestly to $1.282$ at $\lambda_y = 8.0$ ($\beta_{\mathrm{MS}}/\beta = 1.33$). At $\eta = 1.4, \beta = 2.8, \lambda_y = 6.5$ ($\beta_{\mathrm{MS}}/\beta = 0.90$), contrast reaches $+39.8\%$ ($\mathcalA_{\mathrm{stag}} = 1.816$ vs.\ $\mathcalA_{\mathrm{alig}} = 1.299$; $16.5\times$ excess erosion energy vs.\ $6.64\times$ at $\eta=1.0$). At the closer separation $\beta = 2.0$ ($\lambda_y^* = 5.04$), contrast climbs monotonically across the tested range: $1.055$ ($\lambda_y=3.2$), $1.124$ ($4.0$), $1.150$ ($5.0$, $\beta_{\mathrm{MS}}/\beta=0.99$) and $1.677$ ($6.5$, $\beta_{\mathrm{MS}}/\beta=1.36$), with excess-energy contrast peaking at $361.5\times$ at $\lambda_y=4.0$ and $122.3\times$ at $\lambda_y=5.0$. This upward shift relative to $\lambda_y^* = 5.04$ reflects the finite collapse delay of Bubble~1 and residual blockage at tighter pitch, showing that~\eqref{eq:mach_stem} serves as a lower-bound kinematic guide.
+
+  \item \emph{Curtain grid convergence at $\lambda_y = 6.5$ ($N_R = 24, 36, 48$).} Refining the resonant $\eta=1.0, \beta=2.6, \lambda_y=6.5$ pair confirms both the qualitative mechanism and quantitative energy invariance: aligned peaks shift modestly ($3.378 \to 3.437 \to 3.622\,p_s$, $5.1\%$ between $N_R=36$ and $48$), staggered peaks sharpen monotonically ($4.432 \to 5.534 \to 6.386\,p_s$, $t_{c,2}^* = 5.885 \to 5.945 \to 5.993$), and the pressure contrast climbs from $+31.2\%$ ($N_R=24$) to $+61.0\%$ ($N_R=36$) and $+76.3\%$ ($N_R=48$: $225.4$ vs.\ $127.9\,$MPa, figure~\ref{fig:curt_snaps}). Crucially, the \emph{excess erosion energy contrast} $\mathcalE_{w,\mathrm{exc}}^{\mathrm{stag}}/\mathcalE_{w,\mathrm{exc}}^{\mathrm{alig}}$ remains tightly grid-invariant across the entire factor-of-two refinement: $6.64\times$ ($N_R=24$), $6.80\times$ ($N_R=36$) and $6.17\times$ ($N_R=48$; $<5\%$ deviation about the mean $6.54\times$).
+\end{enumerate}
+
+\subsection{Dimensionality effects: two-dimensional curtains versus three-dimensional arrays}
+\label{sec:dim3d}
+
+Comparing tables~\ref{tab:grid} and~\ref{tab:flagships} highlights an approximately $5$--$6\times$ difference in absolute peak pressure between axisymmetric spheres ($16.9$--$35.0\,p_s$) and planar two-dimensional cylinders ($2.1$--$6.4\,p_s$). As derived analytically in Appendix~\ref{app:rayleigh_dim}, three-dimensional spherical Rayleigh collapse amplifies the peak liquid pressure as $p_{\max,\mathrm{3D}} \propto (R_0/R)^3$ (with far-field decay $\propto r^{-1}$), whereas cylindrical collapse suffers weaker logarithmic added-mass inertia $\ln(R_\infty/R)$ and scales as $(R_0/R)^2 / [2\ln(R_\infty/R)]$. Evaluated at an effective diffuse-interface minimum radius $R/R_0 \approx 0.30$ with cutoff $\Lambda = 20$, this incompressible benchmark yields $p_{\max,\mathrm{3D}}/p_{\max,\mathrm{2D}} = 5.58$ and collapse-time ratio $\tau_{c,\mathrm{2D}}/\tau_{c,\mathrm{3D}} = 1.98$, matching the observed hierarchy between spherical and wide-pitch cylindrical DNS runs. By contrast, the Huygens-confluence scaling~\eqref{eq:mach_stem} depends solely on the planar wave-speed ratio $c_s/u_{\mathrm{sh}}$ and projected half-gap $(\lambda_y-\eta)/2$, both of which are kinematic invariants independent of radial inertia. In a three-dimensional staggered lattice of spherical bubbles \citep{rasthofer2019}, oblique diffraction waves converge in two transverse planes simultaneously, suggesting that the topological penalty will persist -- and likely sharpen further -- in full three-dimensional arrays.
+
+\section{Cavitation erosion implications and conclusions}
+\label{sec:erosion}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig10_erosion_metrics.pdf}
+  \caption{Radial distributions of cavitation-erosion metrics across the four $N_R = 64$ axisymmetric flagships and the Campaign~B landscape: ($a$) peak wall pressure $p_{w,\mathrm{peak}}(r)/p_s$ (dotted line: $p_{\mathrm{ref}}/p_s = 2.045$); ($b$) local excess erosion energy $\mathcalE_{w,\mathrm{exc}}(r)$ in $\mathrm{kJ\,m^{-2}}$; ($c$) normalised area-integrated excess energy $\mathcalE_{w,\mathrm{exc}}^{\mathrm{int}}/\mathcalE_{w,\mathrm{exc}}^{\mathrm{int},(0)}$ across the $44$ core Campaign~B tandem runs ($N_R = 32$).}
+  \label{fig:erosion}
+\end{figure}
+
+Figure~\ref{fig:erosion} synthesises the spatial distribution of erosion risk across all three axisymmetric regimes \citep{tomita1986,philipp1998}. In Regime~I focusing, both peak wall pressure and local excess erosion energy roughly double at the stagnation point ($r=0$) and remain elevated out to $r/R_2 \approx 3.0$, driving a $2.67\times$ expansion of the high-damage footprint area ($r_{\mathrm{dam}}/R_2 = 2.82$ vs.\ $1.72$ at $N_R=64$). Regime~II shielding suppresses $p_{w,\mathrm{peak}}$ below the damage threshold everywhere on the wall ($r_{\mathrm{dam}} = 0$), flattening the radial pressure profile to a benign $\approx 5.5$--$7.5\,p_s$. Strikingly, however, figure~\ref{fig:erosion}($c$) reveals that \emph{even Regimes~II and~III produce elevated total integrated energy} ($\mathcalA_{\mathcalE} = 0.99$--$2.10$ in Regime~II and $1.22$--$2.47$ in Regime~III) because the upstream bubble contributes additional acoustic radiation over long integration windows ($t^* \le 4.8$). Thus, peak impact pressure (governing plastic-yield and fatigue-crack initiation thresholds in ductile alloys) and integrated acoustic energy (governing cumulative mass loss) respond differently to bubble-layer sizing: an optimal shield cuts peak stress by $55$--$71\%$ below the pit-initiation threshold, whereas an oversized shield ($\eta \gtrsim 1.65$) retains elevated cumulative energy \emph{and} reintroduces destructive gigapascal-scale peak spikes (up to $1.51\,$GPa at $N_R=32$; $0.91\,$GPa at $N_R=64$) via secondary rebound backfire.
+
+In summary, by coupling double-precision GPU compressible multiphase simulations with wave--collapse synchronisation theory, we have established the following quantitative conclusions:
+\begin{enumerate}
+  \item Shock-induced collapse of near-wall tandem cavitation bubbles exhibits three distinct dynamical regimes in the $(\eta,\beta)$ plane ($n=44$ core runs): Regime~I primary cascade focusing ($\eta \lesssim 1.1$, $\Theta \lesssim 1.15$, up to $\mathcalA = 2.105$), Regime~II optimal acoustic shielding ($1.2 \lesssim \eta \lesssim 1.6$, down to $\mathcalA = 0.537$ at $\gamma_w=1.5$ and $\mathcalA = 0.289$ at $\gamma_w=1.15$), and Regime~III giant-bubble shielding backfire ($\eta \gtrsim 1.65$, primary peak shielded to $\mathcalA_1 = 0.398$--$0.809$ yet delayed secondary collapse climbing steeply through $\mathcalA = 1.019$ at $\eta=1.65$, $1.643$ at $\eta=1.72$ and $3.786$ at $\eta=1.80$ for $N_R=32$, and $1.530$ at $N_R=64$).
+  \item The wave--collapse synchronisation number $\Theta$ and three-regime reduced-order model capture primary amplification with $R^2 = 0.9573$ ($R^2(\mathcalA) = 0.8908$), achieving $96.7\%$ decisive accuracy ($29/30$ for $|\mathcalA-1|>0.07$), $93.3\%$ out-of-sample primary accuracy ($14/15$) and $86.7\%$ three-regime accuracy ($13/15$). All-regime gas-stiffness tests ($\gamma_2 \in [1.15, 1.67]$) show that Regime~II shielding holds across all gases, while Regime~III backfire persists across non-condensable gases (peaking at $\gamma_2 = 1.40$) and yields a lower normalised ratio ($0.452$) only for softened vapour-like gas ($\gamma_2 = 1.15$) owing to its more violent single-bubble baseline.
+  \item In two-dimensional periodic bubble curtains of identical void fraction, topology dictates erosion severity: aligned curtains shelter downstream bubbles, whereas staggered curtains drive constructive oblique-wave focusing exceeding aligned curtains by $+31.2\%$--$+39.8\%$ at $N_R=24$, $+61.0\%$ at $N_R=36$ and $+76.3\%$ at $N_R=48$ ($\lambda_y = 6.5, \beta=2.6$, near the Huygens-confluence pitch $\lambda_y^* = 6.26$), with grid-invariant excess-energy contrast ($6.17$--$6.80\times$). An independent sweep at $\beta = 2.0$ confirms strong topological amplification up to $+67.7\%$ at $\lambda_y = 6.5$.
+\end{enumerate}
+
+Future extensions should incorporate full three-dimensional multi-bubble arrays, viscous boundary layers, condensable vapour phase change and fluid--structure interaction on compliant or patterned walls. From a practical design standpoint, protective aerated curtains or sacrificial bubble screens should target moderate size ratios ($1.2 \lesssim \eta \lesssim 1.55$) and tight aligned packing ($\lambda_y \lesssim 3.2$) to remain safely inside the acoustic-shielding window while avoiding both staggered oblique-wave focusing and oversized-bubble rebound backfire.
+
+\begin{bmhead}[Acknowledgements]
+The authors acknowledge open scholarly metadata from OpenAlex and preprint records from arXiv consulted during the literature survey. Numerical simulations were performed on a local workstation equipped with an NVIDIA GeForce RTX~3050 GPU.
+\end{bmhead}
+
+\begin{bmhead}[Funding]
+This research received no specific grant from any funding agency, commercial or not-for-profit sectors.
+\end{bmhead}
+
+\begin{bmhead}[Declaration of interests]
+The authors report no conflict of interest.
+\end{bmhead}
+
+\begin{bmhead}[Data availability statement]
+The C++17 and CUDA FP64 solver source codes, validation scripts, aggregated JSON datasets, figure-generation scripts, Supplementary Material tables and LaTeX manuscript sources are organised reproducibly within the project repository.
+\end{bmhead}
+
+\appendix
+
+\section{Stiffened-gas Rankine--Hugoniot relations}
+\label{app:rh}
+
+For a planar shock raising the liquid pressure from $p_0$ to $p_s$, defining $\Pi_{\mathrm{is}} = (p_s + p_{\infty,1}) / (p_0 + p_{\infty,1})$, the exact post-shock density $\rho_s$, shock speed $u_{\mathrm{sh}}$, particle velocity $u_s$ and sound speed $c_s$ satisfy:
+\begin{align}
+  \rho_s &= \rho_{1,0}\,\frac{(\gamma_1 + 1)\Pi_{\mathrm{is}} + (\gamma_1 - 1)}{(\gamma_1 - 1)\Pi_{\mathrm{is}} + (\gamma_1 + 1)}, &
+  u_{\mathrm{sh}} &= c_0\sqrt{\frac{\gamma_1 + 1}{2\gamma_1}(\Pi_{\mathrm{is}} - 1) + 1}, \\
+  u_s &= \frac{p_s - p_0}{\rho_{1,0} u_{\mathrm{sh}}}, &
+  c_s &= \sqrt{\frac{\gamma_1(p_s + p_{\infty,1})}{\rho_s}}.
+\end{align}
+The exact rigid-wall reflected pressure $p_{\mathrm{ref}}$ is obtained by solving the nonlinear jump condition $(p_{\mathrm{ref}} - p_s)/(\rho_s u_{\mathrm{sh},r}) = u_s$ via Newton--Raphson iteration, where
+\begin{equation}
+  u_{\mathrm{sh},r} = c_s \sqrt{\frac{\gamma_1+1}{2\gamma_1}\left(\frac{p_{\mathrm{ref}}+p_{\infty,1}}{p_s+p_{\infty,1}} - 1\right) + 1}
+\end{equation}
+is the reflected shock speed relative to the moving post-shock state $(\rho_s, p_s, u_s)$ (laboratory speed $u_{\mathrm{sh},r} - u_s$ in the $-x$ direction).
+
+\section{Parameter-sweep coverage and quality-assurance summary}
+\label{app:dataset}
+
+Every run across all campaigns was audited for finiteness, volume-fraction boundedness ($V_{\max} \le 1.2$) and completion prior to inclusion (complete run-by-run tables are supplied in the Supplementary Material):
+\begin{itemize}
+  \item \emph{Campaign~A ($N_R = 48$, $9/9$ clean)}: single-bubble stand-off sweep $\gamma_w = 1.10, 1.25, 1.50, 2.00, 2.50, 3.00, 5.00$ at $\Pi_s = 353$, plus $\Pi_s \in \{150, 710\}$ at $\gamma_w = 1.50$.
+  \item \emph{Campaign~B ($N_R = 32$, $64/73$ clean)}: $5$ matching single-bubble references, $44/50$ core $(\eta,\beta)$ tandem runs at $\gamma_w = 1.50, \Pi_s = 353$ spanning $\eta = 0.40, 0.60, 0.75, 1.00, 1.25, 1.50, 1.65, 1.72, 1.80$ and $\beta \in [1.80, 6.80]$ (including $4/4$ at $\eta=1.65$ and $4/4$ at $\eta=1.72$), and $15/18$ out-of-sample sensitivity runs spanning Regimes~I--III at $\gamma_w \in \{1.15, 2.20\}$ and $\Pi_s \in \{150, 710\}$. Nine extreme point-collapse edge cases (\texttt{0.40/2.30}, \texttt{0.60/3.00}, \texttt{0.60/3.75}, \texttt{0.75/4.90}, \texttt{0.75/5.95}, \texttt{1.00/6.20} at $\gamma_w=1.5,\Pi_s=353$; \texttt{1.50/2.90} at $\Pi_s=150$; \texttt{1.80/3.70} at $\gamma_w=1.15$ and $\Pi_s=150$) were excluded cleanly.
+  \item \emph{All-regime gas-stiffness robustness ($N_R = 32$, $10/10$ clean plus $4$ baseline refs)}: single-bubble ($\gamma_2 = 1.15, 1.25, 1.67$) and paired tandem runs for Regime~I ($\gamma_2 = 1.15, 1.67$), Regime~II ($\gamma_2 = 1.15, 1.67$) and Regime~III ($\gamma_2 = 1.15, 1.25, 1.67$), analysed alongside the $\gamma_2=1.40$ Campaign~B references.
+  \item \emph{Campaign~C ($N_R = 24$, $22/28$ clean, all $V_{\max} \le 1.0075$)}: $6$ single-row baselines ($\lambda_y = 2.6, 3.2, 4.0, 5.0, 6.5, 8.0$), $11/12$ two-row $\eta=1.0$ aligned/staggered runs, $1/4$ $\eta=0.6$ runs, and $4/4$ $\eta=1.4$ runs. One tight-gap staggered case ($\lambda_y=2.6, \eta=1.0$), three $\eta=0.6$ runs ($14.4$ cells per radius), and two three-row runs ($\lambda_y=5.0$) were terminated cleanly by the runtime stability monitor. Four runs peaked within $5\%$ of $t_{\mathrm{end}}^*$ after plateauing (\texttt{aligned\_\allowbreak ly2.6}: $0.991$, \texttt{single\_\allowbreak ly4.0}: $0.989$, \texttt{staggered\_\allowbreak ly6.5\_\allowbreak eta1.4}: $0.965$, \texttt{aligned\_\allowbreak ly3.2}: $0.960$).
+  \item \emph{Curtain extensions ($\beta=2.0$ test: $8/8$ clean; grid convergence at $\lambda_y=6.5$: $3/4$ new GPU runs clean plus existing $N_R=24,48$)}: all passing runs satisfy $V_{\max} \le 1.0028$; \texttt{single\_nr48} exceeded the $360\,$s batch timeout and is omitted from table comparisons.
+  \item \emph{Flagships ($6/6$ clean, all $V_{\max} \le 1.0010$)}: four axisymmetric cases at $N_R = 64$ and two resonant periodic-curtain cases ($\lambda_y = 6.5$) at $N_R = 48$ (table~\ref{tab:flagships}).
+\end{itemize}
+
+\section{Three-dimensional spherical versus two-dimensional cylindrical Rayleigh collapse}
+\label{app:rayleigh_dim}
+
+To quantify the dimensionality gap between axisymmetric spherical bubbles and planar two-dimensional cylindrical curtains (Section~\ref{sec:dim3d}), consider an empty ($p_g=0$) cavity of initial radius $R_0$ collapsing from rest in an incompressible, inviscid liquid of density $\rho$ under constant far-field pressure $p_\infty$ applied at $r=R_\infty$ ($\Lambda \equiv R_\infty/R_0 \gg 1$). Define dimensionless radius $x = R/R_0$ and time $\tau = t/\bigl(R_0\sqrt{\rho/p_\infty}\bigr)$.
+
+In three-dimensional spherical geometry ($\Lambda \to \infty$), continuity gives $u_r(r,t) = \dot{R}(R/r)^2$ and the unsteady Bernoulli equation yields the classical Rayleigh equation $R\ddot{R} + \tfrac{3}{2}\dot{R}^2 = -p_\infty/\rho$, with first integral $\dot{R}^2 = \tfrac{2}{3}(p_\infty/\rho)\bigl[(R_0/R)^3 - 1\bigr]$ and exact collapse time \citep{rayleigh1917}
+\begin{equation}
+  \tau_{c,\mathrm{3D}}
+  = \sqrt{\frac{3}{2}}\int_0^1 \frac{\dd x}{\sqrt{x^{-3}-1}}
+  = \sqrt{\frac{3\pi}{2}}\,\frac{\Gamma(5/6)}{\Gamma(1/3)}
+  = 0.91468.
+\end{equation}
+Its radial pressure profile peaks at $r_{\max,\mathrm{3D}} = 4^{1/3}R \approx 1.587R$ for $x \ll 1$, scaling as
+\begin{equation}
+  \frac{p_{\max,\mathrm{3D}} - p_\infty}{p_\infty}
+  \sim 4^{-4/3}\left(\frac{R_0}{R}\right)^3
+  \approx 0.1575\left(\frac{R_0}{R}\right)^3,
+  \label{eq:pmax_3d}
+\end{equation}
+with far-field geometric attenuation $p - p_\infty \propto r^{-1}$ for $r \gg R$.
+
+In planar two-dimensional polar coordinates, continuity yields $u_r(r,t) = R\dot{R}/r$ and velocity potential $\phi(r,t) = R\dot{R}\ln(r/R_\infty)$, giving the cylindrical Rayleigh equation with logarithmic added-mass inertia:
+\begin{equation}
+  R\ddot{R}\ln\!\left(\frac{R_\infty}{R}\right)
+  + \dot{R}^2\left[\ln\!\left(\frac{R_\infty}{R}\right) - \frac{1}{2}\right]
+  = -\frac{p_\infty}{\rho},
+  \label{eq:rayleigh_2d}
+\end{equation}
+whose exact energy integral is $\dot{R}^2 = (p_\infty/\rho)\bigl[(R_0/R)^2 - 1\bigr]/\ln(R_\infty/R)$. The cylindrical collapse time therefore grows slowly with cutoff $\Lambda$:
+\begin{equation}
+  \tau_{c,\mathrm{2D}}(\Lambda)
+  = \int_0^1 \frac{x\sqrt{\ln(\Lambda/x)}}{\sqrt{1-x^2}}\,\dd x
+  = \sqrt{\ln\Lambda} + \frac{1 - \ln 2}{2\sqrt{\ln\Lambda}}
+    + O\!\left((\ln\Lambda)^{-3/2}\right).
+\end{equation}
+For $\Lambda = 12$--$20$, $\tau_{c,\mathrm{2D}} = 1.667$--$1.814$ ($1.82$--$1.98\,\tau_{c,\mathrm{3D}}$), matching the prolongation between isolated spherical ($t_{c,2}^* \approx 1.07$) and wide-pitch cylindrical ($t_{c,2}^* \approx 2.33$ at $\lambda_y=8.0$) DNS collapse times. Eliminating $R\ddot{R}+\dot{R}^2$ from the Bernoulli profile gives the peak liquid pressure (attained at $r_{\max,\mathrm{2D}} \sim R\sqrt{2L}$ with $L \equiv \ln(\Lambda/x) \gg 1$):
+\begin{equation}
+  \frac{p_{\max,\mathrm{2D}} - p_\infty}{p_\infty}
+  \sim \frac{1}{2\ln(R_\infty/R)}\left(\frac{R_0}{R}\right)^2
+       \left[1 - \frac{1 + \ln(2L)}{2L}\right].
+  \label{eq:pmax_2d}
+\end{equation}
+Comparing~\eqref{eq:pmax_3d} and~\eqref{eq:pmax_2d}, spherical collapse amplifies peak pressure by an extra factor of $O\bigl((R_0/R)\ln(R_\infty/R)\bigr)$. At an effective diffuse-interface minimum radius $x \approx 0.30$ (comparable to $R_{\min,\mathrm{DNS}} = 0.342$ in Section~\ref{sec:numerics}) and $\Lambda = 20$, $p_{\max,\mathrm{3D}}/p_\infty = 6.054$ versus $p_{\max,\mathrm{2D}}/p_\infty = 1.085$, giving a ratio of $5.58\times$ ($4.23$--$7.45\times$ for $x\in[0.25,0.34]$). This directly explains the $\approx 4.8$--$6.3\times$ pressure hierarchy between axisymmetric spheres and two-dimensional curtains in tables~\ref{tab:grid} and~\ref{tab:flagships}, while leaving the kinematic confluence pitch~\eqref{eq:mach_stem} invariant.
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}
